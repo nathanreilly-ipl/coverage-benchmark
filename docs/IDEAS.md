@@ -1,0 +1,6 @@
+- Use the places dataset for images: http://places2.csail.mit.edu/demo.html
+  - Would need to filter out interiors for example
+  - Would also need to filter out any with people in them
+- Use RealEstate10K for walkthrough clips
+- Use ScanNet for actual scans with (I think) renderable views
+- Structured3D for authored scenes, note it's synthetic: https://structured3d-dataset.org/

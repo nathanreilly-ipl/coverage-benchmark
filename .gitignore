@@ -8,3 +8,8 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Local data and caches
+data/
+.cache/
+runs/

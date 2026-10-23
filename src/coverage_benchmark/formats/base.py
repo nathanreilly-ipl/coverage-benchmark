@@ -62,10 +62,13 @@ class EmbeddingSet:
     ids: list[str]
     labels: list[str | None]
     provenance: dict = field(default_factory=dict)
+    sources: list[str] | None = None     # the file each row came from, when items are files (preview sheets)
 
     def __post_init__(self):
         if not (len(self.X) == len(self.ids) == len(self.labels)):
             raise ValueError(f"{len(self.X)} rows, {len(self.ids)} ids, {len(self.labels)} labels")
+        if self.sources is not None and len(self.sources) != len(self.ids):
+            raise ValueError(f"{len(self.sources)} sources for {len(self.ids)} rows")
         if len(set(self.ids)) != len(self.ids):
             raise ValueError("item ids are not unique")
 
@@ -141,5 +144,8 @@ def construct(cls, root: Path, opts: dict[str, str], **context):
         return cls(root, **opts, **context)
     except TypeError as e:
         import inspect
-        params = [p for p in inspect.signature(cls.__init__).parameters if p not in ("self", "root", *context)]
-        raise FormatError(f"{cls.name}: {e}; options: {', '.join(params) or 'none'}") from None
+        params = inspect.signature(cls.__init__).parameters.values()
+        names = [p.name for p in params if p.name not in ("self", "root", *context)
+                 and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+        more = " (and more, see the format's docstring)" if any(p.kind == p.VAR_KEYWORD for p in params) else ""
+        raise FormatError(f"{cls.name}: {e}; options: {', '.join(names) or 'none'}{more}") from None

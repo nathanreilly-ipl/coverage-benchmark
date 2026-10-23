@@ -5,12 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from .base import FormatError, RFormat, SFormat, Validation
-from .reference.image_manifest_dinov2 import ImageManifestDinov2
+from .reference.image_manifest import ImageManifestClip, ImageManifestDinov2, ImageManifestSiglip
 from .synthetic.agentic_renders import AgenticRenders
 from .synthetic.image_folder import ImageFolder
 
 SFORMATS: list[type[SFormat]] = [AgenticRenders, ImageFolder]
-RFORMATS: list[type[RFormat]] = [ImageManifestDinov2]
+# the image-manifest formats read the same layout: auto-detection takes DINOv2, --rformat names another
+RFORMATS: list[type[RFormat]] = [ImageManifestDinov2, ImageManifestClip, ImageManifestSiglip]
 
 
 def _by_name(name: str, candidates: list[type]) -> type:

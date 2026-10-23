@@ -12,6 +12,9 @@ dependencies = [
     "torchvision>=0.23",
     "transformers>=5,<6",
     "huggingface-hub",
+    "pyyaml>=6.0.3",
+    "umap-learn>=0.5.12",
+    "open-clip-torch>=3.3.0",
 ]
 
 [project.scripts]

@@ -1,0 +1,38 @@
+# Preview images written after a run, or by `coverage-bench preview RUN_DIR`:
+#   projection.png       2D map of both sets (PCA or UMAP), reference points coloured by coverage
+#   decision.png         each reference point's radius against its nearest-synthetic distance
+#   comparison_sheet.jpg random synthetic and reference images, then the closest pairs
+# Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
+# --set preview.KEY.PATH=VALUE override it. Unknown keys are errors.
+
+colour:
+  by: margin              # margin = nearest-synthetic distance / radius (< 1 covered), as a gradient | covered (binary)
+  margin_range: auto      # auto = each arm spans its side of the data (2nd / 98th percentile) | [lo, hi], lo < 1 < hi
+                          # either way a log scale centred on 1, values beyond the limits clipped
+
+projection:
+  method: pca             # pca (linear, Euclidean) | umap (keeps local neighbourhoods; metric below)
+  max_reference_points: 5000   # reference points fitted and drawn; a seeded random subset beyond this; null = all
+  seed: 0                 # subset and UMAP seed
+  marker_size: 16         # matplotlib marker area, points^2
+  pca:
+    fit_on: pooled        # pooled (both sets) | reference (axes describe the reference; synthetic projected onto them)
+    components: [1, 2]    # which principal components to plot, numbered from 1, e.g. [1, 3]
+  umap:
+    metric: cosine        # any metric UMAP accepts; cosine matches the DINOv2 reference format's distance
+    n_neighbors: 15
+    min_dist: 0.1
+
+decision:
+  scale: linear           # linear | log axes
+  marker_size: 16
+
+sheet:
+  n_random: 8             # random images per set
+  n_pairs: 12             # closest pairs shown (at most run.outputs.closest_pairs)
+  pairs_per_row: 4
+  thumb: [256, 192]       # thumbnail box, pixels
+  seed: 0
+
+figure:
+  dpi: 140

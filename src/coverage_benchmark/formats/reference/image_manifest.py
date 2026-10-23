@@ -1,18 +1,23 @@
-"""A prepared image-manifest-v1 directory in DINOv2 space: the first reference format.
+"""Reference formats over a prepared image-manifest-v1 directory, one per embedding space.
 
-Reads the kept rows of the manifest (optionally narrowed by `where`, the filter's predicate
-syntax, several separated by ';'), embeds images with an embedder (default dinov2-base: CLS token,
-L2-normalised) and compares them by cosine distance. Synthetic formats that are image sets
-convert by embedding their images the same way.
+Each reads the kept rows of the manifest (optionally narrowed by `where`, the filter's predicate
+syntax, several separated by ';'), embeds the images with its embedder and compares them by cosine
+distance; synthetic formats that are image sets convert by embedding their images the same way.
+They validate the same layout, so auto-detection takes the first registered (DINOv2); name another
+with --rformat.
+
+Options: `where`, and any of the embedder's settings (`device`, `batch`, `workers`, ...), which
+override config/embed.yaml `embedders.<embedder>` for this run.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 
-from ... import embedders
+from ... import config, embedders
 from ...embedders.cache import EmbeddingCache, embed_cached
 from ...prepare import filter as filt
 from ...prepare import layout
@@ -21,16 +26,19 @@ from ..synthetic.agentic_renders import AgenticRenders
 from ..synthetic.image_folder import ImageFolder
 
 
-class ImageManifestDinov2(RFormat):
-    name = "image-manifest-dinov2"
+class ImageManifest(RFormat):
+    """Shared base; concrete formats name their embedder."""
+    embedder_name: ClassVar[str]
 
-    def __init__(self, root: Path, embedder: str = "dinov2-base", device: str = "auto", batch: str = "64",
-                 workers: str = "8", where: str | None = None, cache_dir: Path | None = None, log=print):
+    def __init__(self, root: Path, where: str | None = None, cache_dir: Path | None = None, log=print,
+                 embed: dict | None = None, **embedder_opts):
         super().__init__(root, cache_dir, log)
         self.manifest = layout.read(self.root)
         self.predicates = [filt.parse(w) for w in (where or "").split(";") if w.strip()]
         filt.check_columns(self.predicates, self.manifest.columns)
-        self.embedder = embedders.make(embedder, device=device, batch=batch, workers=workers)
+        embed = embed if embed is not None else config.load()["embed"]
+        settings = embed["embedders"].get(self.embedder_name, {})
+        self.embedder = embedders.make(self.embedder_name, **{**settings, **embedder_opts})
 
     @classmethod
     def validate(cls, root: Path) -> Validation:
@@ -40,7 +48,8 @@ class ImageManifestDinov2(RFormat):
         cache = EmbeddingCache(self.cache_dir, self.embedder.tag, namespace) if self.cache_dir else None
         X = embed_cached(self.embedder, [it.path for it in items], cache, self.log)
         prov = {"rformat": self.name, "embedder": self.embedder.provenance(), "distance": "cosine", "source": source}
-        return EmbeddingSet(X, [it.id for it in items], [it.label for it in items], prov)
+        return EmbeddingSet(X, [it.id for it in items], [it.label for it in items], prov,
+                            sources=[str(it.path) for it in items])
 
     def embed_reference(self) -> EmbeddingSet:
         rows = [r for r in self.manifest.kept() if not filt.failures(self.predicates, r)]
@@ -65,3 +74,21 @@ class ImageManifestDinov2(RFormat):
 
     def visit_image_folder(self, s: ImageFolder) -> EmbeddingSet:
         return self._embed(s.items(), s.root, s.provenance())
+
+
+class ImageManifestDinov2(ImageManifest):
+    """image-manifest-v1 in DINOv2 space (CLS token): tracks appearance, texture and lighting."""
+    name = "image-manifest-dinov2"
+    embedder_name = "dinov2-base"
+
+
+class ImageManifestClip(ImageManifest):
+    """image-manifest-v1 in CLIP space (DFN5B ViT-H/14): tracks semantics more than appearance."""
+    name = "image-manifest-clip"
+    embedder_name = "clip-dfn5b"
+
+
+class ImageManifestSiglip(ImageManifest):
+    """image-manifest-v1 in SigLIP 2 space (So400m/14): caption-trained like CLIP, other data and loss."""
+    name = "image-manifest-siglip"
+    embedder_name = "siglip2-so400m"

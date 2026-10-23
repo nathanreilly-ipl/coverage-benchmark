@@ -28,7 +28,9 @@ class FakeEmbedder:
 
 @pytest.fixture(autouse=True)
 def fake_embedder(monkeypatch):
-    monkeypatch.setitem(embedders.EMBEDDERS, "fake", FakeEmbedder)
+    """Every registered embedder is the fake in tests: no model weights are loaded."""
+    for name in list(embedders.EMBEDDERS):
+        monkeypatch.setitem(embedders.EMBEDDERS, name, FakeEmbedder)
     FakeEmbedder.calls = 0
     return FakeEmbedder
 

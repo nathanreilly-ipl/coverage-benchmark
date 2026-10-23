@@ -99,14 +99,27 @@ All computed with R's distance and similarity.
 
 ### Outputs (`-o OUT`)
 
-- `report.json`: formats and why they were chosen, n's, k, metrics, provenance.
+- `report.json`: formats and why they were chosen, n's, k, metrics, settings, provenance.
+- `config.yaml`: the settings resolved for the run.
 - `reference_coverage.csv`: per reference item: label, radius, nearest synthetic item, distance,
-  covered (full reference). Uncovered rows are the miss set.
-- `pca.png`: joint PCA of both sets, reference covered vs missed, synthetic on top.
-- `embeddings/{synthetic,reference}.npz`.
+  margin, covered (full reference). Uncovered rows are the miss set.
+- `closest_pairs.csv`: closest synthetic/reference pairs, greedy by distance, no item used twice.
+- `embeddings/{synthetic,reference}.npz`: vectors, ids, labels, source files.
+- Previews, drawn from the files above (`preview/`; `coverage-bench preview RUN_DIR` redraws them):
+  `projection.png` (PCA, fitted on both sets or the reference, any two components; or UMAP with a
+  chosen metric), `decision.png` (radius vs nearest-synthetic
+  distance with y = x: the coverage decision without projection), `comparison_sheet.jpg` (random
+  samples, then the closest pairs). Reference points are coloured by margin = nearest-synthetic
+  distance / radius on a diverging log scale around 1, or binary covered / not covered.
 
 Embeddings are cached per image in one file per (dataset directory, embedder) under
 `--cache-dir`, never inside dataset directories.
+
+### Settings
+
+`config/<step>.yaml` for prepare, embed, run and preview, layered over the code defaults in
+`config.py` (which define which settings exist), then `--config FILE`, `--set STEP.KEY=VALUE` and
+flags. Unknown keys are errors; a test keeps the YAML files listing exactly the code's settings.
 
 ## CLI
 
@@ -129,6 +142,8 @@ Formats:
 | `agentic-renders` | S, adapter | agentic-scenes scene dirs: `renders/<view>_<ver>_<engine>__<room>.png` + sidecar JSON. Options `view` (default `corner_eye`), `protocol`; mixed protocol hashes are refused. Label = room type. |
 | `image-folder` | S | any tree of images; label = parent folder |
 | `image-manifest-dinov2` | R | `image-manifest-v1`; DINOv2-base CLS (pinned revision `f9e44c81`), L2-normalised, cosine |
+| `image-manifest-clip` | R | the same layout; DFN5B CLIP ViT-H/14 at 378 px through OpenCLIP (pinned `01b771ed`), projected image embedding, L2-normalised, cosine |
+| `image-manifest-siglip` | R | the same layout; SigLIP 2 So400m/14 at 384 px through transformers (pinned `e8e48729`), attention-pooled image embedding, L2-normalised, cosine |
 | `places365` | adapter | Places365-Standard val: label = category, `places365.io` from `IO_places365.txt`; `--per-category`, `--limit`, `--seed` for subsets |
 | `person` | annotator | COCO person detector: `person.max_score`, `person.count`, `person.max_area` |
 
@@ -162,7 +177,8 @@ and `corner_eye` (high, pitched 30 degrees down, 90 degrees wide) frames rooms u
 
 ## Status (2026-10-23)
 
-Steps 1-11 done; 43 tests pass.
+Steps 1-11 done, plus settings files (`config/`), the three post-run previews and CLIP and
+SigLIP reference formats; 69 tests pass. Open work beyond this plan: [BACKLOG.md](BACKLOG.md).
 
 - **Parity**: exact. Vendi 13.52 / 24.15 / pooled 27.75; reference-to-nearest-synthetic median
   0.434, p90 0.570; within-reference median 0.282. On CPU the vectors are bit-identical to
@@ -181,6 +197,24 @@ Steps 1-11 done; 43 tests pass.
 
   Vendi: synthetic 14.35 vs reference 188.96 at n = 374. The joint PCA separates every render from
   every photo along PC1.
+- **The same run in CLIP and SigLIP space** (`--rformat image-manifest-clip`, `image-manifest-siglip`):
+
+  | | DINOv2 | CLIP | SigLIP 2 |
+  |---|---|---|---|
+  | coverage (ceiling about 0.97 in each) | 0.221 +- 0.019 | 0.027 +- 0.006 | 0.052 +- 0.011 |
+  | density | 0.687 +- 0.186 | 0.117 +- 0.092 | 0.322 +- 0.197 |
+  | Vendi, synthetic / reference at n = 374 | 14.35 / 188.96 | 2.91 / 31.01 | 2.35 / 27.77 |
+  | mean cosine within synthetic / within reference / across | 0.54 / 0.03 / 0.05 | 0.84 / 0.44 / 0.42 | 0.88 / 0.47 / 0.48 |
+  | nearest neighbour of a render is a render | 100% | 100% | 100% |
+
+  Neither caption-trained space closes the gap: the renders form one tight cluster apart from
+  every photo. On average renders are as similar to photos as photos are to each other, but far
+  more similar to one another, so the corpus reads as two or three distinct images. The two
+  caption-trained spaces agree on which photos are closest to the renders far more than either
+  agrees with DINOv2 (Spearman of margins 0.76 CLIP-SigLIP, 0.58 and 0.51 against DINOv2). CLIP's
+  closest pairs match by room type (office, home office, dorm room, music studio, living room);
+  SigLIP's lean on darkness and bare walls (corridors, jail cells), with near-black renders in 3 of
+  its 12 closest pairs.
 
 Findings to act on:
 

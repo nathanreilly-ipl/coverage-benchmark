@@ -132,6 +132,31 @@ def matched(ref: np.ndarray, syn: np.ndarray, dist: Distance, k: int = 5, ref_sa
     return out
 
 
+def closest_pairs(syn: np.ndarray, ref: np.ndarray, dist: Distance, n: int, chunk: int = CHUNK) -> list[tuple[int, int, float]]:
+    """The n closest (synthetic, reference) pairs with no row of either set used twice, taken
+    greedily by distance. Exact from each synthetic row's n nearest reference rows: when a pair is
+    taken, fewer than n reference rows are already used."""
+    m = min(n, len(ref))
+    cand_d, cand_i, cand_j = [], [], []
+    for s in range(0, len(syn), chunk):
+        D = np.asarray(dist(syn[s:s + chunk], ref))
+        j = np.argpartition(D, m - 1, axis=1)[:, :m] if m < len(ref) else np.tile(np.arange(len(ref)), (len(D), 1))
+        cand_d.append(np.take_along_axis(D, j, axis=1).ravel())
+        cand_i.append(np.repeat(np.arange(s, s + len(D)), m))
+        cand_j.append(j.ravel())
+    d, i, j = np.concatenate(cand_d), np.concatenate(cand_i), np.concatenate(cand_j)
+    used_s, used_r, out = set(), set(), []
+    for t in np.lexsort((j, i, d)):                      # by distance, ties by index
+        if i[t] in used_s or j[t] in used_r:
+            continue
+        used_s.add(int(i[t]))
+        used_r.add(int(j[t]))
+        out.append((int(i[t]), int(j[t]), float(d[t])))
+        if len(out) == n:
+            break
+    return out
+
+
 def nn_summary(d: np.ndarray) -> dict:
     d = np.asarray(d, dtype=float)
     return {"median": float(np.median(d)), "mean": float(d.mean()),

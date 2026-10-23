@@ -88,8 +88,21 @@ def test_supported_and_unsupported_conversions(render_tree, tmp_path):
     assert not _Bare.supports(AgenticRenders)
     with pytest.raises(UnsupportedConversion, match="'bare' has no conversion from synthetic format 'agentic-renders'"):
         AgenticRenders(render_tree).accept(_Bare(tmp_path))
-    with pytest.raises(FormatError, match="formats that do: image-manifest-dinov2"):
+    with pytest.raises(FormatError, match="formats that do: image-manifest-dinov2, image-manifest-clip, image-manifest-siglip"):
         registry.check_pair(AgenticRenders, _Bare)
+
+
+def test_image_manifest_formats_share_a_layout_and_auto_takes_dinov2(render_tree, tmp_path):
+    from coverage_benchmark.prepare.adapters.agentic_renders import AgenticRendersAdapter
+    from coverage_benchmark.prepare.stages import adapt
+    adapt(AgenticRendersAdapter(render_tree), tmp_path / "prep")
+    assert all(r.validate(tmp_path / "prep").ok for r in registry.RFORMATS)
+    cls, _ = registry.select(tmp_path / "prep", "auto", registry.RFORMATS, "reference")
+    assert cls.name == "image-manifest-dinov2"
+    cls, _ = registry.select(tmp_path / "prep", "image-manifest-clip", registry.RFORMATS, "reference")
+    assert cls.embedder_name == "clip-dfn5b"
+    cls, _ = registry.select(tmp_path / "prep", "image-manifest-siglip", registry.RFORMATS, "reference")
+    assert cls.embedder_name == "siglip2-so400m"
 
 
 def test_construct_names_the_accepted_options(render_tree):

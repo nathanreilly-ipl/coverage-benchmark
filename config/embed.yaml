@@ -1,0 +1,32 @@
+# Embedding: the models reference formats embed with, and the embedding cache.
+# Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
+# --set embed.KEY.PATH=VALUE override it. Unknown keys are errors.
+
+# Settings per embedder. Each reference format uses one: image-manifest-dinov2 -> dinov2-base,
+# image-manifest-clip -> clip-dfn5b, image-manifest-siglip -> siglip2-so400m.
+# `--ropt device=cpu` etc. override them for one run.
+embedders:
+  dinov2-base:              # CLS token, 768 dims: tracks appearance, texture and lighting
+    model_id: facebook/dinov2-base
+    revision: f9e44c814b77203eaa57a6bdbbd535f21ede1415   # the revision agentic-scenes used
+    device: auto            # auto = cuda when available, else cpu (cpu reproduces agentic-scenes bit for bit)
+    batch: 64
+    workers: 8              # image-decoding processes
+  clip-dfn5b:               # projected image embedding, 1024 dims: tracks semantics more than appearance
+    model_id: apple/DFN5B-CLIP-ViT-H-14-378               # OpenCLIP weights; preprocessing from its open_clip_config.json
+    revision: 01b771ed0d1395ca5ffdd279897d665ebe00dfd2
+    architecture: ViT-H-14-378-quickgelu                  # OpenCLIP built-in config; must equal the checkpoint's
+    device: auto
+    batch: 32
+    workers: 8
+  siglip2-so400m:           # attention-pooled image embedding, 1152 dims: caption-trained, sigmoid loss
+    model_id: google/siglip2-so400m-patch14-384           # transformers; its processor squashes to 384 x 384
+    revision: e8e487298228002f3d8a82e0cd5c8ea9c567f57f
+    device: auto
+    batch: 32
+    workers: 8
+
+# One cache file per (dataset directory, embedder); never written inside a dataset.
+cache:
+  enabled: true             # --no-cache disables it for one run
+  dir: ~/.cache/coverage-benchmark   # --cache-dir overrides it for one run

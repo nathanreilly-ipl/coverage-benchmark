@@ -1,8 +1,10 @@
 """One comparison: pick the formats, convert the synthetic set into the reference space through
-the visitor, measure there, and write the report.
+the visitor, measure there, write the report, then draw the previews.
 
-Outputs in the run directory: report.json, reference_coverage.csv (per reference item, against
-the full reference), embeddings/{synthetic,reference}.npz and pca.png.
+Outputs in the run directory: report.json, config.yaml (the settings resolved for this run),
+reference_coverage.csv (per reference item, against the full reference), closest_pairs.csv,
+embeddings/{synthetic,reference}.npz, and the previews (projection.png, decision.png,
+comparison_sheet.jpg; see preview/).
 """
 
 from __future__ import annotations
@@ -15,92 +17,109 @@ from typing import Callable
 
 import numpy as np
 
+from . import config as configlib
 from .formats import registry
 from .formats.base import EmbeddingSet, RFormat, construct
 from .metrics import knn, vendi
 
 
-def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, k: int = 5, ref_sample: int | None = None,
-            repeats: int = 10, seed: int = 0) -> tuple[dict, knn.PRDC]:
-    dist = r.distance
-    full = knn.prdc(ref.X, syn.X, dist, k)
+def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, m: dict) -> tuple[dict, knn.PRDC]:
+    """`m`: the run.metrics settings (k, ref_sample, repeats, seed, chunk)."""
+    dist, k, chunk = r.distance, m["k"], m["chunk"]
+    full = knn.prdc(ref.X, syn.X, dist, k, chunk)
     labels = ref.labels if any(lab is not None for lab in ref.labels) else None
     kern = {"similarity": r.similarity, "kernel_features": r.kernel_features}
     out = {
         "k": k,
-        "matched": knn.matched(ref.X, syn.X, dist, k, ref_sample, repeats, seed, labels),
+        "matched": knn.matched(ref.X, syn.X, dist, k, m["ref_sample"], m["repeats"], m["seed"], labels, chunk),
         "full_reference": full.summary(),
         "vendi": {"synthetic": vendi.vendi(syn.X, **kern), "reference": vendi.vendi(ref.X, **kern),
-                  "reference_at_synthetic_n": vendi.matched(ref.X, len(syn), repeats, seed, **kern),
+                  "reference_at_synthetic_n": vendi.matched(ref.X, len(syn), m["repeats"], m["seed"], **kern),
                   "pooled": vendi.vendi(np.vstack([syn.X, ref.X]), **kern)},
         "nearest_neighbour": {
             "reference_to_synthetic": knn.nn_summary(full.ref_nearest_distance),
-            "within_reference": knn.nn_summary(knn.kth_neighbour_distance(ref.X, dist, 1)),
-            "within_synthetic": knn.nn_summary(knn.kth_neighbour_distance(syn.X, dist, 1)),
+            "within_reference": knn.nn_summary(knn.kth_neighbour_distance(ref.X, dist, 1, chunk)),
+            "within_synthetic": knn.nn_summary(knn.kth_neighbour_distance(syn.X, dist, 1, chunk)),
         },
     }
     return out, full
 
 
 def _save_embeddings(path: Path, e: EmbeddingSet) -> None:
-    np.savez(path, X=e.X, ids=np.array(e.ids), labels=np.array(["" if lab is None else lab for lab in e.labels]))
+    extra = {"sources": np.array(e.sources)} if e.sources is not None else {}
+    np.savez(path, X=e.X, ids=np.array(e.ids), labels=np.array(["" if lab is None else lab for lab in e.labels]), **extra)
 
 
 def _write_coverage_csv(path: Path, ref: EmbeddingSet, syn: EmbeddingSet, full: knn.PRDC) -> None:
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["id", "label", "radius", "nearest_synthetic", "distance", "covered"])
+        w.writerow(["id", "label", "radius", "nearest_synthetic", "distance", "margin", "covered"])
         for i in np.argsort(-full.ref_nearest_distance):           # worst covered first
-            w.writerow([ref.ids[i], ref.labels[i] or "", f"{full.ref_radius[i]:.6f}", syn.ids[full.ref_nearest[i]],
-                        f"{full.ref_nearest_distance[i]:.6f}", int(full.ref_covered[i])])
+            r, d = full.ref_radius[i], full.ref_nearest_distance[i]
+            w.writerow([ref.ids[i], ref.labels[i] or "", f"{r:.6f}", syn.ids[full.ref_nearest[i]], f"{d:.6f}",
+                        f"{d / r:.6f}" if r > 0 else "inf", int(full.ref_covered[i])])
 
 
-def compare(synth_dir: Path, ref_dir: Path, out_dir: Path, sformat: str = "auto", rformat: str = "auto",
-            sopts: dict | None = None, ropts: dict | None = None, k: int = 5, ref_sample: int | None = None,
-            repeats: int = 10, seed: int = 0, cache_dir: Path | None = None, plot: bool = True,
-            log: Callable = print) -> dict:
-    s_cls, s_checks = registry.select(synth_dir, sformat, registry.SFORMATS, "synthetic")
-    r_cls, r_checks = registry.select(ref_dir, rformat, registry.RFORMATS, "reference")
+def _write_pairs_csv(path: Path, syn: EmbeddingSet, ref: EmbeddingSet, pairs) -> None:
+    with open(path, "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["rank", "synthetic_id", "reference_id", "distance", "synthetic_label", "reference_label"])
+        for rank, (i, j, d) in enumerate(pairs, 1):
+            w.writerow([rank, syn.ids[i], ref.ids[j], f"{d:.6f}", syn.labels[i] or "", ref.labels[j] or ""])
+
+
+def _options(d: dict) -> dict[str, str]:
+    """Format options are strings, as on the command line; YAML may have given numbers."""
+    return {k: (v if v is None else str(v)) for k, v in d.items()}
+
+
+def compare(synth_dir: Path, ref_dir: Path, out_dir: Path, cfg: dict | None = None, log: Callable = print) -> dict:
+    """`cfg`: settings for every step, from config.load(); None loads the defaults."""
+    cfg = configlib.load() if cfg is None else configlib.validate(cfg)
+    f, m, o = cfg["run"]["formats"], cfg["run"]["metrics"], cfg["run"]["outputs"]
+    sopts, ropts = _options(f["sopt"]), _options(f["ropt"])
+    s_cls, s_checks = registry.select(synth_dir, f["sformat"], registry.SFORMATS, "synthetic")
+    r_cls, r_checks = registry.select(ref_dir, f["rformat"], registry.RFORMATS, "reference")
     registry.check_pair(s_cls, r_cls)
     log(f"synthetic: {s_cls.name} ({s_checks[-1][1].reason}); reference: {r_cls.name} ({r_checks[-1][1].reason})")
-    s = construct(s_cls, synth_dir, sopts or {})
-    r = construct(r_cls, ref_dir, ropts or {}, cache_dir=cache_dir, log=log)
+    s = construct(s_cls, synth_dir, sopts)
+    r = construct(r_cls, ref_dir, ropts, cache_dir=configlib.cache_dir(cfg), log=log, embed=cfg["embed"])
 
     log("converting the synthetic set into the reference space")
     syn = s.accept(r)
     log("embedding the reference set")
     ref = r.embed_reference()
-    log(f"measuring: {len(syn)} synthetic vs {len(ref)} reference items, k={k}")
-    metrics, full = measure(r, syn, ref, k, ref_sample, repeats, seed)
+    log(f"measuring: {len(syn)} synthetic vs {len(ref)} reference items, k={m['k']}")
+    metrics, full = measure(r, syn, ref, m)
+    pairs = knn.closest_pairs(syn.X, ref.X, r.distance, o["closest_pairs"], m["chunk"])
 
     out_dir = Path(out_dir)
     (out_dir / "embeddings").mkdir(parents=True, exist_ok=True)
+    used = {step: cfg[step] for step in ("run", "embed", "preview")}
     report = {
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "synthetic": {"dir": str(Path(synth_dir).resolve()), "format": s_cls.name, "options": sopts or {},
+        "synthetic": {"dir": str(Path(synth_dir).resolve()), "format": s_cls.name, "options": sopts,
                       "detection": [{"format": n, "ok": v.ok, "reason": v.reason} for n, v in s_checks],
                       "n": len(syn), "provenance": syn.provenance},
-        "reference": {"dir": str(Path(ref_dir).resolve()), "format": r_cls.name, "options": ropts or {},
+        "reference": {"dir": str(Path(ref_dir).resolve()), "format": r_cls.name, "options": ropts,
                       "detection": [{"format": n, "ok": v.ok, "reason": v.reason} for n, v in r_checks],
                       "n": len(ref), "provenance": ref.provenance},
         **metrics,
-        "outputs": {"coverage_csv": "reference_coverage.csv", "pca": "pca.png" if plot else None,
+        "config": used,
+        "outputs": {"coverage_csv": "reference_coverage.csv", "closest_pairs": "closest_pairs.csv",
                     "embeddings": ["embeddings/synthetic.npz", "embeddings/reference.npz"]},
     }
     (out_dir / "report.json").write_text(json.dumps(report, indent=1) + "\n")
+    (out_dir / "config.yaml").write_text(configlib.dump(used))
     _write_coverage_csv(out_dir / "reference_coverage.csv", ref, syn, full)
+    _write_pairs_csv(out_dir / "closest_pairs.csv", syn, ref, pairs)
     _save_embeddings(out_dir / "embeddings" / "synthetic.npz", syn)
     _save_embeddings(out_dir / "embeddings" / "reference.npz", ref)
-    if plot:
-        from .plots import plot_pca
-        m = metrics["matched"]
-        cov = m["metrics"]["coverage"]
-        ceil = f", ceiling {m['ceiling']['coverage']['mean']:.3f}" if m["ceiling"] else ""
-        plot_pca(syn.X, ref.X, full.ref_covered,
-                 f"{Path(synth_dir).name} ({len(syn)}) vs {Path(ref_dir).name} ({len(ref)}): joint PCA",
-                 f"coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{ceil} (k={k}); "
-                 f"colours use the full reference",
-                 out_dir / "pca.png")
+    if o["previews"]:
+        from .preview import make_all
+        log("drawing previews")
+        report["outputs"]["previews"] = [p.name for p in make_all(out_dir, cfg["preview"], log)]
+        (out_dir / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     return report
 
 

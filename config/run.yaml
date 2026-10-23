@@ -1,0 +1,20 @@
+# A comparison: `coverage-bench run`.
+# Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
+# --set run.KEY.PATH=VALUE override it. Unknown keys are errors.
+
+formats:
+  sformat: auto           # synthetic format name, or auto (first format whose validate() passes)
+  rformat: auto           # reference format name, or auto
+  sopt: {}                # synthetic format options, e.g. {view: overhead}; --sopt KEY=VALUE adds to them
+  ropt: {}                # reference format options, e.g. {where: "label in bedroom,kitchen"}; --ropt adds to them
+
+metrics:
+  k: 5                    # neighbours for the k-NN radii (-k)
+  ref_sample: null        # reference subsample size for the headline metrics; null = the synthetic set's size
+  repeats: 10             # reference subsamples drawn (--repeats)
+  seed: 0                 # subsampling seed (--seed)
+  chunk: 2048             # rows per distance block; bounds memory at chunk x n
+
+outputs:
+  closest_pairs: 100      # closest synthetic/reference pairs saved to closest_pairs.csv (the sheet shows the first ones)
+  previews: true          # write the preview images after the run (--no-preview); settings in preview.yaml

@@ -1,0 +1,33 @@
+# Reference preparation: `coverage-bench prepare`, `annotate` and `filter --sheets`.
+# Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
+# --set prepare.KEY.PATH=VALUE override it. Unknown keys are errors.
+
+# Default options of each adapter; `prepare <adapter> --flag` overrides them for one run.
+adapters:
+  places365:
+    split: val            # only the validation split is supported so far
+    images: null          # image folder under --src; null = val_large, else val_256
+    per_category: null    # random images per category; null = all
+    limit: null           # random images overall, after per_category; null = all
+    seed: 0
+  agentic-renders:
+    view: corner_eye      # one view per prepared directory
+    protocol: null        # camera protocol hash; required when the renders mix several
+
+# Annotator models and settings; `annotate --opt KEY=VALUE` overrides them for one run.
+# model_id, revision and floor identify stored values: changing them needs `annotate --force`.
+annotators:
+  person:
+    model_id: PekingU/rtdetr_r50vd_coco_o365
+    revision: 457857cec8ac28ddede40ecee9eed2beca321af8
+    device: auto          # auto = cuda when available, else cpu
+    batch: 32
+    workers: 8            # image-decoding processes
+    floor: 0.3            # boxes scoring at least this count towards person.count and person.max_area
+
+# Contact sheets written by `filter --sheets`.
+sheets:
+  n: 36                   # images per sheet
+  seed: 0
+  thumb: [224, 168]       # thumbnail box, pixels
+  cols: 6

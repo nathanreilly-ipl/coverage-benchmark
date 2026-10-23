@@ -13,7 +13,17 @@ def _dinov2(**opts):
     return Dinov2Embedder(**opts)
 
 
-EMBEDDERS: dict[str, Callable] = {"dinov2-base": _dinov2}
+def _clip(**opts):
+    from .clip import ClipEmbedder
+    return ClipEmbedder(**opts)
+
+
+def _siglip(**opts):
+    from .siglip import SiglipEmbedder
+    return SiglipEmbedder(**opts)
+
+
+EMBEDDERS: dict[str, Callable] = {"dinov2-base": _dinov2, "clip-dfn5b": _clip, "siglip2-so400m": _siglip}
 
 
 def make(name: str, **opts):

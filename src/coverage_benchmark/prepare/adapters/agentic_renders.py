@@ -18,8 +18,8 @@ class AgenticRendersAdapter(Adapter):
 
     @classmethod
     def add_arguments(cls, p: argparse.ArgumentParser) -> None:
-        p.add_argument("--view", default="corner_eye")
-        p.add_argument("--protocol", default=None, help="camera protocol hash, when the renders mix several")
+        p.add_argument("--view")
+        p.add_argument("--protocol", help="camera protocol hash, when the renders mix several")
 
     def __init__(self, src: Path, view: str = "corner_eye", protocol: str | None = None):
         super().__init__(src, view=view, protocol=protocol)

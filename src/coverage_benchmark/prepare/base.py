@@ -15,7 +15,8 @@ class Adapter(ABC):
 
     @classmethod
     def add_arguments(cls, p: argparse.ArgumentParser) -> None:
-        """Source-specific options of `prepare <name>`; parsed values reach __init__ as keywords."""
+        """Source-specific flags of `prepare <name>`, named like __init__'s keywords and without
+        defaults: unset flags fall back to config/prepare.yaml `adapters.<name>`."""
 
     def __init__(self, src: Path, **opts):
         self.src = Path(src)

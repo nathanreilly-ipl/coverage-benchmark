@@ -12,9 +12,10 @@ uv sync
 uv run pytest            # no model weights or datasets needed
 ```
 
-Model weights come from the Hugging Face Hub at pinned revisions on first use: `facebook/dinov2-base`
-(embeddings) and `PekingU/rtdetr_r50vd_coco_o365` (person detection). Set `HF_HUB_OFFLINE=1` once
-they are cached.
+Model weights come from the Hugging Face Hub at pinned revisions on first use: `facebook/dinov2-base`,
+`apple/DFN5B-CLIP-ViT-H-14-378` (through OpenCLIP, 4 GB) and `google/siglip2-so400m-patch14-384`
+(4.5 GB) for embeddings, `PekingU/rtdetr_r50vd_coco_o365` for person detection. Set
+`HF_HUB_OFFLINE=1` once they are cached.
 
 ## Formats
 
@@ -31,7 +32,13 @@ directories by default (`--sformat` / `--rformat` name one); options go to the f
 |---|---|---|
 | `agentic-renders` | S | agentic-scenes scenes with `renders/<view>_*.png` + sidecar JSON; `--sopt view=`, `--sopt protocol=` |
 | `image-folder` | S | any tree of images |
-| `image-manifest-dinov2` | R | a prepared `image-manifest-v1` directory; `--ropt where="label in a,b"`, `--ropt device=cpu` |
+| `image-manifest-dinov2` | R | a prepared `image-manifest-v1` directory in DINOv2 space (appearance); `--ropt where="label in a,b"`, `--ropt device=cpu` |
+| `image-manifest-clip` | R | the same directory in CLIP space (DFN5B ViT-H/14, semantics); same options |
+| `image-manifest-siglip` | R | the same directory in SigLIP 2 space (So400m/14, semantics); same options |
+
+The reference formats read the same prepared directory, so auto-detection takes the first
+(DINOv2); `--rformat image-manifest-clip` or `image-manifest-siglip` picks another. Results are
+comparable only within one space.
 
 ## Preparing a reference
 
@@ -64,12 +71,40 @@ synthetic set (`--ref-sample`, `--repeats`), next to the **ceiling**: what a hel
 sample of that size scores. Outputs in the run directory:
 
 - `report.json`: formats and detection, metrics (coverage, density, precision, recall at matched n
-  and on the full reference; per label; Vendi; nearest-neighbour distances), provenance.
-- `reference_coverage.csv`: every reference image, worst covered first, with its nearest
-  synthetic image.
-- `pca.png`: joint PCA, reference covered vs not covered, synthetic on top.
-- `embeddings/`: the vectors. Embeddings are also cached per image under
-  `~/.cache/coverage-benchmark` (`--cache-dir`, `--no-cache`).
+  and on the full reference; per label; Vendi; nearest-neighbour distances), settings, provenance.
+- `config.yaml`: the settings resolved for the run.
+- `reference_coverage.csv`: every reference image, worst covered first, with its radius, nearest
+  synthetic image, distance and margin (distance / radius; below 1 is covered).
+- `closest_pairs.csv`: the closest synthetic/reference pairs, no image used twice.
+- `embeddings/`: the vectors and the files they came from. Embeddings are also cached per image
+  under `~/.cache/coverage-benchmark` (`--cache-dir`, `--no-cache`).
+- Three previews (`--no-preview` skips them):
+  - `projection.png`: a 2D map of both sets, reference points coloured by margin. PCA by default
+    (fitted on both sets or on the reference, any two components), or UMAP with a chosen metric
+    (`preview.projection` in `config/preview.yaml`). A reading aid: no 2D map keeps the embedding's
+    neighbourhoods exactly.
+  - `decision.png`: each reference point's radius against its nearest-synthetic distance, with
+    y = x. The coverage decision itself, with no projection: under the line is covered, and the
+    height above it says how far a miss is.
+  - `comparison_sheet.jpg`: random synthetic and reference images, then the closest pairs.
+
+`coverage-bench preview RUN_DIR` redraws a run's previews from its saved outputs, e.g. with other
+preview settings, without recomputing anything.
+
+## Settings
+
+Everything tunable lives in `config/`, one YAML file per step, each listing every setting with
+a comment: `prepare.yaml` (adapter defaults, annotator models, contact sheets), `embed.yaml`
+(embedder models, batching, cache), `run.yaml` (formats, k-NN metrics, outputs) and
+`preview.yaml` (projection method and UMAP parameters, colouring, sheet layout). Every command
+layers, in order: code defaults < `config/<step>.yaml` < `--config FILE` (top-level keys are step
+names) < `--set STEP.KEY.PATH=VALUE` < flags such as `-k`. Unknown keys are errors.
+
+```
+uv run coverage-bench config preview                                  # resolved settings
+uv run coverage-bench run SYNTH REF -o OUT --set run.metrics.k=10 --set preview.projection.method=pca
+uv run coverage-bench preview OUT --set preview.colour.by=covered
+```
 
 Parity with agentic-scenes' visual space (reproduces its `compare-corpora` numbers exactly):
 

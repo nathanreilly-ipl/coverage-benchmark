@@ -94,6 +94,27 @@ def test_matched_whole_reference_runs_once():
     assert out["ref_sample"] == 20 and out["repeats"] == 1
 
 
+def _greedy_brute_force(D, n):
+    D = D.copy()
+    out = []
+    for _ in range(min(n, *D.shape)):
+        i, j = np.unravel_index(np.argmin(D), D.shape)
+        out.append((int(i), int(j), float(D[i, j])))
+        D[i, :] = np.inf
+        D[:, j] = np.inf
+    return out
+
+
+@pytest.mark.parametrize("n,chunk", [(5, 7), (12, 100), (40, 3)])
+def test_closest_pairs_equal_global_greedy(n, chunk):
+    rng = np.random.default_rng(9)
+    syn, ref = rng.normal(size=(30, 4)), rng.normal(size=(25, 4))
+    got = knn.closest_pairs(syn, ref, euclid, n, chunk)
+    want = _greedy_brute_force(euclid(syn, ref), n)
+    assert [(i, j) for i, j, _ in got] == [(i, j) for i, j, _ in want]
+    assert len({i for i, _, _ in got}) == len(got) == len({j for _, j, _ in got})
+
+
 def test_vendi_identical_and_orthogonal():
     assert vendi.from_kernel(np.ones((6, 6))) == pytest.approx(1.0)
     assert vendi.from_kernel(np.eye(6)) == pytest.approx(6.0)

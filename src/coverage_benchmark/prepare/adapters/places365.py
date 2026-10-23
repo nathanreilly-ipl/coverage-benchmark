@@ -32,11 +32,11 @@ class Places365(Adapter):
 
     @classmethod
     def add_arguments(cls, p: argparse.ArgumentParser) -> None:
-        p.add_argument("--split", default="val", choices=sorted(IMAGE_DIRS))
-        p.add_argument("--images", default=None, help="image folder under --src (default: val_large, else val_256)")
-        p.add_argument("--per-category", type=int, default=None, help="random images per category")
-        p.add_argument("--limit", type=int, default=None, help="random images overall (after --per-category)")
-        p.add_argument("--seed", type=int, default=0)
+        p.add_argument("--split", choices=sorted(IMAGE_DIRS))
+        p.add_argument("--images", help="image folder under --src (default: val_large, else val_256)")
+        p.add_argument("--per-category", type=int, help="random images per category")
+        p.add_argument("--limit", type=int, help="random images overall (after --per-category)")
+        p.add_argument("--seed", type=int)
 
     def __init__(self, src: Path, split: str = "val", images: str | None = None, per_category: int | None = None,
                  limit: int | None = None, seed: int = 0):

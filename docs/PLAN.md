@@ -177,8 +177,9 @@ and `corner_eye` (high, pitched 30 degrees down, 90 degrees wide) frames rooms u
 
 ## Status (2026-10-23)
 
-Steps 1-11 done, plus settings files (`config/`), the three post-run previews and CLIP and
-SigLIP reference formats; 69 tests pass. Open work beyond this plan: [BACKLOG.md](BACKLOG.md).
+Steps 1-11 done, plus settings files (`config/`), the three post-run previews, CLIP and SigLIP
+reference formats, and domain-direction removal (in any space, also as a secondary output of every
+run); 79 tests pass. Open work beyond this plan: [BACKLOG.md](BACKLOG.md).
 
 - **Parity**: exact. Vendi 13.52 / 24.15 / pooled 27.75; reference-to-nearest-synthetic median
   0.434, p90 0.570; within-reference median 0.282. On CPU the vectors are bit-identical to
@@ -215,8 +216,55 @@ SigLIP reference formats; 69 tests pass. Open work beyond this plan: [BACKLOG.md
   closest pairs match by room type (office, home office, dorm room, music studio, living room);
   SigLIP's lean on darkness and bare walls (corridors, jail cells), with near-black renders in 3 of
   its 12 closest pairs.
+- **DINOv2 with the domain direction removed** (`coverage-bench domain`, `--ropt project_out`).
+  Estimated from content-matched sets: `stock_q` renders (45, the `corpora` camera protocol)
+  against 439 Places photos of the same five room types (`data/places365_val_rooms`), fitted on
+  bedroom / kitchen / bathroom and checked on living room / dining room:
+
+  | check (held-out labels) | before | after, 1 direction | after, 3 directions |
+  |---|---|---|---|
+  | offset along the direction (fit labels: 0.525) | 0.441 | 0 | 0 |
+  | gap: norm of the per-label mean difference | 0.651 | 0.539 | 0.542 |
+  | renders whose nearest neighbour is a render | 1.000 | 0.842 | 0.842 |
+  | renders whose nearest photo has their label (chance 0.2) | 0.895 | 0.895 | 0.895 |
+
+  The first direction generalises: its offset is 84% as large on held-out labels, and removing it
+  lets 16% of held-out renders find a photo as nearest neighbour without losing content. Further
+  directions only fit the fit labels (render_nn there 0.81 -> 0.31) and do nothing held out. A
+  direction from the full, unmatched sets (`corpora` vs the Places subset, cosine 0.74 with the
+  matched one) separates a little more on held-out labels (render_nn 0.737) but costs content
+  (category 0.895 -> 0.842, i.e. 17 -> 16 of 19 renders): the caveat, though on thin numbers.
+
+  On `corpora` vs the Places subset the matched direction moves little: coverage 0.221 -> 0.250
+  (+- 0.019), density 0.687 -> 0.467, recall 0.001 -> 0.010, 99.7% of renders still nearest a
+  render, median margin 1.37 -> 1.34. Synthetic Vendi rises 14.35 -> 30.86 (reference unchanged):
+  much of the renders' mutual similarity in DINOv2 was the shared direction itself. So the
+  first-order offset is real and removable, but most of the gap is not one direction.
+- **The same in every space**, as the secondary output `domain_removed/` of each run, with
+  directions estimated the same way in each space (held-out labels):
+
+  | | DINOv2 | CLIP | SigLIP 2 |
+  |---|---|---|---|
+  | held-out offset as a share of the fit offset | 84% | 93% | 97% |
+  | held-out gap, before -> after | 0.651 -> 0.539 | 0.660 -> 0.353 | 0.661 -> 0.370 |
+  | held-out renders nearest a photo of their label | 0.895 -> 0.895 | 0.684 -> 0.789 | 0.105 -> 0.632 |
+  | `corpora` coverage, raw -> direction removed | 0.221 -> 0.250 | 0.027 -> 0.539 | 0.052 -> 0.582 |
+  | coverage of 374 near-copies of the reference mean (raw / removed) | 0.086 / 0.076 | 0.907 / 0.904 | 0.944 / 0.948 |
+
+  In the caption-trained spaces the direction is more consistent across labels and removing it
+  halves the gap and improves content matching; the closest pairs after removal match by room
+  (craft room / dining room, home office / office, home library / living room). But the coverage
+  jump is mostly the render cluster moving to the centre of the reference distribution: CLIP and
+  SigLIP embeddings share a large common component, so a point at the reference mean already
+  scores 0.90-0.95, and after removal the renders sit there (synthetic-reference cosine 0.53 and
+  0.57, above reference-reference 0.44 and 0.47; density 5.8 and 9.9 where a matching
+  distribution scores 1; recall 0).
 
 Findings to act on:
+
+- **In CLIP and SigLIP, k-NN coverage has no meaningful floor**: a degenerate set at the reference
+  mean scores 0.90-0.95. Their coverage numbers need that floor reported beside them, and likely
+  a centred space (cosine after subtracting the reference mean) before they can be read.
 
 - The category-level indoor label lets through close-ups that are not room views (products,
   food, equipment) and some exteriors: the per-image CLIP indoor check is worth doing next.

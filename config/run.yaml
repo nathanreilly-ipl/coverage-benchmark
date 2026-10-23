@@ -18,3 +18,15 @@ metrics:
 outputs:
   closest_pairs: 100      # closest synthetic/reference pairs saved to closest_pairs.csv (the sheet shows the first ones)
   previews: true          # write the preview images after the run (--no-preview); settings in preview.yaml
+  # Secondary output: the run again with a domain direction removed from both sets, written to
+  # <out>/domain_removed/ (its own report, CSVs, embeddings and previews); the primary outputs are
+  # untouched. Works in any embedding space: each directions file records the embedder it was
+  # estimated with, and a run uses the first listed file that matches its own. Skipped, with the
+  # reason logged, when none matches, when the run already uses --ropt project_out, or with
+  # --no-preview.
+  domain_removed:
+    directions:              # files from `coverage-bench domain`, relative to the repo; [] = off
+      - data/domain/dinov2_stockq_vs_places_rooms.npz
+      - data/domain/clip_stockq_vs_places_rooms.npz
+      - data/domain/siglip_stockq_vs_places_rooms.npz
+    previews: [projection]   # which of projection, decision, sheet to draw there

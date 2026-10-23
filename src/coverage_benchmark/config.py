@@ -4,6 +4,7 @@
     config/embed.yaml     embedder models and batching, the embedding cache
     config/run.yaml       format choice, k-NN metrics, what a run writes
     config/preview.yaml   the three preview images written after a run
+    config/domain.yaml    domain-direction estimation: matched labels, held-out labels, directions
 
 DEFAULTS below define which settings exist. config/<step>.yaml is layered over them on every load,
 then a user file (`--config FILE`, top-level keys are step names), then `--set STEP.KEY.PATH=VALUE`
@@ -23,7 +24,8 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = Path(os.environ.get("COVERAGE_BENCH_CONFIG", REPO_ROOT / "config"))
-STEPS = ("prepare", "embed", "run", "preview")
+STEPS = ("prepare", "embed", "run", "preview", "domain")
+PREVIEWS = ("projection", "decision", "sheet")
 
 DEFAULTS: dict = {
     "prepare": {
@@ -52,7 +54,11 @@ DEFAULTS: dict = {
     "run": {
         "formats": {"sformat": "auto", "rformat": "auto", "sopt": {}, "ropt": {}},
         "metrics": {"k": 5, "ref_sample": None, "repeats": 10, "seed": 0, "chunk": 2048},
-        "outputs": {"closest_pairs": 100, "previews": True},
+        "outputs": {"closest_pairs": 100, "previews": True,
+                    "domain_removed": {"directions": ["data/domain/dinov2_stockq_vs_places_rooms.npz",
+                                                      "data/domain/clip_stockq_vs_places_rooms.npz",
+                                                      "data/domain/siglip_stockq_vs_places_rooms.npz"],
+                                       "previews": ["projection"]}},
     },
     "preview": {
         "colour": {"by": "margin", "margin_range": "auto"},
@@ -63,10 +69,16 @@ DEFAULTS: dict = {
         "sheet": {"n_random": 8, "n_pairs": 12, "pairs_per_row": 4, "thumb": [256, 192], "seed": 0},
         "figure": {"dpi": 140},
     },
+    "domain": {
+        "fit_labels": ["bedroom", "kitchen", "bathroom"],
+        "holdout_labels": ["living_room", "dining_room"],
+        "label_map": {},
+        "n_directions": 1,
+    },
 }
 
-# maps whose keys are data (format options), not setting names
-FREE = {("run", "formats", "sopt"), ("run", "formats", "ropt")}
+# maps whose keys are data (format options, label names), not setting names
+FREE = {("run", "formats", "sopt"), ("run", "formats", "ropt"), ("domain", "label_map")}
 
 ENUMS = {
     ("preview", "colour", "by"): ("margin", "covered"),
@@ -179,11 +191,28 @@ def validate(cfg: dict) -> dict:
     c = p["pca"]["components"]
     _check(isinstance(c, list) and len(c) == 2 and all(isinstance(x, int) and x >= 1 for x in c) and c[0] != c[1],
            "preview.projection.pca.components must be two different component numbers, e.g. [1, 2]")
+    d = cfg["domain"]
+    _check(isinstance(d["fit_labels"], list) and len(d["fit_labels"]) > 0, "domain.fit_labels must be a non-empty list")
+    _check(isinstance(d["holdout_labels"], list), "domain.holdout_labels must be a list (may be empty)")
+    _check(not set(d["fit_labels"]) & set(d["holdout_labels"]), "domain.fit_labels and holdout_labels must not overlap")
+    _check(isinstance(d["n_directions"], int) and 1 <= d["n_directions"] <= len(d["fit_labels"]),
+           "domain.n_directions must be an integer from 1 to the number of fit labels")
+    dr = cfg["run"]["outputs"]["domain_removed"]
+    _check(isinstance(dr["directions"], list) and all(isinstance(x, str) for x in dr["directions"]),
+           "run.outputs.domain_removed.directions must be a list of paths (empty = off)")
+    _check(isinstance(dr["previews"], list) and set(dr["previews"]) <= set(PREVIEWS),
+           f"run.outputs.domain_removed.previews must be a list of {', '.join(PREVIEWS)}")
     return cfg
 
 
 def dump(cfg: dict) -> str:
     return yaml.safe_dump(cfg, sort_keys=False, default_flow_style=None, width=100)
+
+
+def resolve_path(p: str | Path) -> Path:
+    """A path from the settings: ~ expanded, relative paths taken from the repository root."""
+    p = Path(os.path.expanduser(str(p)))
+    return p if p.is_absolute() else REPO_ROOT / p
 
 
 def cache_dir(cfg: dict) -> Path | None:

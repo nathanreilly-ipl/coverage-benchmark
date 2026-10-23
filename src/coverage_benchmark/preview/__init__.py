@@ -72,16 +72,20 @@ class RunOutputs:
                    np.array([r["covered"] == "1" for r in aligned]), pairs)
 
 
-def make_all(run_dir: Path, cfg: dict, log: Callable = print) -> list[Path]:
-    """Write the three previews into `run_dir`; `cfg` is the preview step's settings."""
+def make_all(run_dir: Path, cfg: dict, log: Callable = print, which=("projection", "decision", "sheet")) -> list[Path]:
+    """Write the previews named in `which` into `run_dir`; `cfg` is the preview step's settings."""
     from .decision import decision_plot
     from .projection import projection_map
     from .sheet import comparison_sheet
     out = RunOutputs.load(run_dir)
-    written = [projection_map(out, cfg, out.run_dir / "projection.png"),
-               decision_plot(out, cfg, out.run_dir / "decision.png")]
-    if out.syn.sources is None or out.ref.sources is None:
-        log("  comparison sheet skipped: the run's embeddings record no image files")
-    else:
-        written.append(comparison_sheet(out, cfg, out.run_dir / "comparison_sheet.jpg"))
+    written = []
+    if "projection" in which:
+        written.append(projection_map(out, cfg, out.run_dir / "projection.png"))
+    if "decision" in which:
+        written.append(decision_plot(out, cfg, out.run_dir / "decision.png"))
+    if "sheet" in which:
+        if out.syn.sources is None or out.ref.sources is None:
+            log("  comparison sheet skipped: the run's embeddings record no image files")
+        else:
+            written.append(comparison_sheet(out, cfg, out.run_dir / "comparison_sheet.jpg"))
     return written

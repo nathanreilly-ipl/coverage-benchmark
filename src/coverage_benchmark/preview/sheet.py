@@ -68,7 +68,8 @@ def comparison_sheet(out, cfg: dict, path: Path) -> Path:
     d.text((PAD, PAD), f"{Path(rep['synthetic']['dir']).name} ({len(syn.ids)} synthetic)  vs  "
            f"{Path(rep['reference']['dir']).name} ({len(ref.ids)} reference)", fill=INK, font=f_title)
     metric = rep["reference"]["provenance"].get("distance", "the reference format's")
-    d.text((PAD, PAD + 32), f"{metric} distance in {rep['reference']['format']}.  Reference -> nearest synthetic: median "
+    variant = f" ({rep['variant']})" if rep.get("variant") else ""
+    d.text((PAD, PAD + 32), f"{metric} distance in {rep['reference']['format']}{variant}.  Reference -> nearest synthetic: median "
            f"{nn['reference_to_synthetic']['median']:.3f};  reference -> nearest reference: median "
            f"{nn['within_reference']['median']:.3f}", fill=INK2, font=f_small)
 

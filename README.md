@@ -91,6 +91,39 @@ sample of that size scores. Outputs in the run directory:
 `coverage-bench preview RUN_DIR` redraws a run's previews from its saved outputs, e.g. with other
 preview settings, without recomputing anything.
 
+## Removing the render-vs-photo direction
+
+`coverage-bench domain` estimates the domain offset of a reference space, in any reference
+format (`--rformat`), from labels both sets share, so content differences cancel (per label: mean
+render minus mean photo; averaged over labels). It checks the direction on held-out labels and
+writes a directions file that records the embedder it was estimated with. Settings:
+`config/domain.yaml`.
+
+Every run then also writes a **secondary output**, `<out>/domain_removed/`: the same run with the
+direction removed from both sets (its own report, CSVs, embeddings, and the previews listed in
+`run.outputs.domain_removed.previews`, default the projection). The primary outputs are untouched.
+A run uses the first file in `run.outputs.domain_removed.directions` estimated in its own space,
+and skips the secondary output, saying why, when none is. `--ropt project_out=FILE` instead removes
+the direction from the primary outputs themselves.
+
+```
+R="label in bedroom,kitchen,bathroom,living_room,dining_room"
+uv run coverage-bench prepare places365 --src $P --out data/places365_val_rooms
+uv run coverage-bench filter data/places365_val_rooms --where "places365.io == indoor" --where "$R"
+uv run coverage-bench annotate data/places365_val_rooms person
+uv run coverage-bench filter data/places365_val_rooms --where "places365.io == indoor" --where "$R" --where "person.max_score < 0.5"
+for f in dinov2 clip siglip; do                                    # fit bedroom/kitchen/bathroom, check living/dining
+  uv run coverage-bench domain ../agentic-scenes/outputs/stock_q data/places365_val_rooms \
+      --rformat image-manifest-$f -o data/domain/${f}_stockq_vs_places_rooms.npz
+done
+```
+
+Caution for CLIP and SigLIP: their embeddings share a large common component (photos' mean
+cosine to each other about 0.45, against 0.03 in DINOv2), so a point near the reference mean falls
+inside most k-NN balls. 374 near-copies of the reference mean score coverage 0.90 (CLIP) and 0.95
+(SigLIP) against 0.09 in DINOv2. Coverage in those spaces, and how it changes when a direction is
+removed, needs that floor beside it.
+
 ## Settings
 
 Everything tunable lives in `config/`, one YAML file per step, each listing every setting with

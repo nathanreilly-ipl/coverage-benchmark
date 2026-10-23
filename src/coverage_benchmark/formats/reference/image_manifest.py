@@ -6,8 +6,10 @@ distance; synthetic formats that are image sets convert by embedding their image
 They validate the same layout, so auto-detection takes the first registered (DINOv2); name another
 with --rformat.
 
-Options: `where`, and any of the embedder's settings (`device`, `batch`, `workers`, ...), which
-override config/embed.yaml `embedders.<embedder>` for this run.
+Options: `where`; `project_out` (a domain-directions file from `coverage-bench domain`, made with
+the same embedder: its directions are removed from every embedding, synthetic and reference); and
+any of the embedder's settings (`device`, `batch`, `workers`, ...), which override
+config/embed.yaml `embedders.<embedder>` for this run.
 """
 
 from __future__ import annotations
@@ -17,11 +19,11 @@ from typing import ClassVar
 
 import numpy as np
 
-from ... import config, embedders
+from ... import config, domain, embedders
 from ...embedders.cache import EmbeddingCache, embed_cached
 from ...prepare import filter as filt
 from ...prepare import layout
-from ..base import EmbeddingSet, Item, RFormat, Validation
+from ..base import EmbeddingSet, FormatError, Item, RFormat, Validation
 from ..synthetic.agentic_renders import AgenticRenders
 from ..synthetic.image_folder import ImageFolder
 
@@ -30,8 +32,8 @@ class ImageManifest(RFormat):
     """Shared base; concrete formats name their embedder."""
     embedder_name: ClassVar[str]
 
-    def __init__(self, root: Path, where: str | None = None, cache_dir: Path | None = None, log=print,
-                 embed: dict | None = None, **embedder_opts):
+    def __init__(self, root: Path, where: str | None = None, project_out: str | None = None,
+                 cache_dir: Path | None = None, log=print, embed: dict | None = None, **embedder_opts):
         super().__init__(root, cache_dir, log)
         self.manifest = layout.read(self.root)
         self.predicates = [filt.parse(w) for w in (where or "").split(";") if w.strip()]
@@ -39,6 +41,16 @@ class ImageManifest(RFormat):
         embed = embed if embed is not None else config.load()["embed"]
         settings = embed["embedders"].get(self.embedder_name, {})
         self.embedder = embedders.make(self.embedder_name, **{**settings, **embedder_opts})
+        self.directions, self.transform = None, None
+        if project_out:
+            self.directions = domain.Directions.load(project_out)
+            made_with = self.directions.meta.get("embedder_tag")
+            if made_with != self.embedder.tag:
+                raise FormatError(f"{project_out}: directions were estimated with {made_with}, this format embeds "
+                                  f"with {self.embedder.tag}")
+            m = self.directions.meta
+            self.transform = {"project_out": str(Path(project_out).resolve()), "n_directions": m["n_directions"],
+                              "fit_labels": m["fit_labels"], "created_at": m["created_at"]}
 
     @classmethod
     def validate(cls, root: Path) -> Validation:
@@ -47,7 +59,10 @@ class ImageManifest(RFormat):
     def _embed(self, items: list[Item], namespace: Path, source: dict) -> EmbeddingSet:
         cache = EmbeddingCache(self.cache_dir, self.embedder.tag, namespace) if self.cache_dir else None
         X = embed_cached(self.embedder, [it.path for it in items], cache, self.log)
-        prov = {"rformat": self.name, "embedder": self.embedder.provenance(), "distance": "cosine", "source": source}
+        if self.directions is not None:                 # the cache holds raw vectors; removal happens here
+            X = domain.project_out(X, self.directions.D)
+        prov = {"rformat": self.name, "embedder": self.embedder.provenance(), "distance": "cosine",
+                "transform": self.transform, "source": source}
         return EmbeddingSet(X, [it.id for it in items], [it.label for it in items], prov,
                             sources=[str(it.path) for it in items])
 

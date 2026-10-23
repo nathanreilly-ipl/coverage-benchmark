@@ -110,9 +110,11 @@ def save(fig, path) -> None:
 
 
 def headline(report: dict) -> str:
+    """The subtitle's coverage line, after the run's variant (a secondary output) when it has one."""
     m = report["matched"]
     cov = m["metrics"]["coverage"]
     ceil = f", ceiling {m['ceiling']['coverage']['mean']:.3f}" if m["ceiling"] else ""
     full = report["full_reference"]["coverage"]
-    return (f"coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{ceil}; "
+    variant = f"{report['variant']}\n" if report.get("variant") else ""
+    return (f"{variant}coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{ceil}; "
             f"on the full reference (drawn here): {full:.3f}  (k={report['k']})")

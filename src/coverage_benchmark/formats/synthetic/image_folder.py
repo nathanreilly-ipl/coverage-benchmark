@@ -33,8 +33,10 @@ def image_items(root: Path) -> list[Item]:
 class ImageFolder(SFormat):
     name = "image-folder"
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, label_source: str | None = None):
+        """`label_source`: the table of config/categories.yaml its folder names use, if any."""
         super().__init__(root)
+        self.label_source = label_source
         self._items = image_items(self.root)
 
     @classmethod

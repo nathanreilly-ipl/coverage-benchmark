@@ -1,7 +1,10 @@
 # Preview images written after a run, or by `coverage-bench preview RUN_DIR`:
-#   projection.png       2D map of both sets (PCA or UMAP), reference points coloured by coverage
+#   projection.png       2D map of both sets (PCA or UMAP) in projection.style: category washes (default), margin or density
 #   decision.png         each reference point's radius against its nearest-synthetic distance
-#   comparison_sheet.jpg random synthetic and reference images, then the closest pairs
+#   coverage_sheet.jpg   (sheet.mode coverage) uncovered areas with examples, then covered pairs, each
+#                        beside the projection with its rows highlighted
+#   comparison_sheet.jpg (sheet.mode pairs) random synthetic and reference images, then the closest pairs
+#   categories.png       one panel per shared category, its synthetic and reference rows in one hue
 # Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
 # --set preview.KEY.PATH=VALUE override it. Unknown keys are errors.
 
@@ -11,10 +14,17 @@ colour:
                           # either way a log scale centred on 1, values beyond the limits clipped
 
 projection:
+  style: blobs            # blobs: each shared category's reference rows as a wash of its colour, opacity rising
+                          #   with their density (rank), synthetic rows on top by category; other rows one grey wash
+                          # margin: reference points coloured by coverage (colour above), synthetic rows dark
+                          # density: the reference as a black-to-red density field, synthetic rows by category
   method: pca             # pca (linear, Euclidean) | umap (keeps local neighbourhoods; metric below)
   max_reference_points: 5000   # reference points fitted and drawn; a seeded random subset beyond this; null = all
   seed: 0                 # subset and UMAP seed
   marker_size: 16         # matplotlib marker area, points^2
+  raster: [480, 384]      # blobs and density styles: density grid, cells across and up
+  blobs:
+    opacity: 0.6          # a wash's opacity at its category's densest point
   pca:
     fit_on: pooled        # pooled (both sets) | reference (axes describe the reference; synthetic projected onto them)
     components: [1, 2]    # which principal components to plot, numbered from 1, e.g. [1, 3]
@@ -28,11 +38,21 @@ decision:
   marker_size: 16
 
 sheet:
-  n_random: 8             # random images per set
-  n_pairs: 12             # closest pairs shown (at most run.outputs.closest_pairs)
-  pairs_per_row: 4
+  mode: coverage          # coverage -> coverage_sheet.jpg | pairs -> comparison_sheet.jpg
+  n_random: 8             # pairs mode: random images per set
+  n_pairs: 12             # pairs mode: closest pairs shown (at most run.outputs.closest_pairs)
+  pairs_per_row: 4        # pairs mode
   thumb: [256, 192]       # thumbnail box, pixels
-  seed: 0
+  seed: 0                 # random sample (pairs mode), area clustering (coverage mode)
+  coverage:               # coverage mode, on the full reference
+    areas: 6              # uncovered reference images grouped into this many areas (k-means in the embedding)
+    examples: 4           # images shown per area, those nearest its centre
+    pairs: 8              # covered reference images with their nearest synthetic image, lowest margin first
+
+categories:               # categories.png: one panel per shared category (run.categories)
+  cols: 4
+  max_panels: 16          # categories beyond this (fewest rows first) are listed, not drawn
+  marker_size: 14         # matplotlib marker area of the category's rows, points^2
 
 figure:
   dpi: 140

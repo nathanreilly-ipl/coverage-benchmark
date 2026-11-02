@@ -2,9 +2,8 @@
 
     config/prepare.yaml   adapter defaults, annotator models and settings, contact sheets
     config/embed.yaml     embedder models and batching, the embedding cache
-    config/run.yaml       format choice, k-NN metrics, what a run writes
-    config/preview.yaml   the three preview images written after a run
-    config/domain.yaml    domain-direction estimation: matched labels, held-out labels, directions
+    config/run.yaml       format choice, adaptation, k-NN metrics, what a run writes
+    config/preview.yaml   the preview images written after a run
 
 DEFAULTS below define which settings exist. config/<step>.yaml is layered over them on every load,
 then a user file (`--config FILE`, top-level keys are step names), then `--set STEP.KEY.PATH=VALUE`
@@ -24,13 +23,14 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = Path(os.environ.get("COVERAGE_BENCH_CONFIG", REPO_ROOT / "config"))
-STEPS = ("prepare", "embed", "run", "preview", "domain")
-PREVIEWS = ("projection", "decision", "sheet")
+STEPS = ("prepare", "embed", "run", "preview")
+PREVIEWS = ("projection", "decision", "sheet", "categories")
 
 DEFAULTS: dict = {
     "prepare": {
         "adapters": {
-            "places365": {"split": "val", "images": None, "per_category": None, "limit": None, "seed": 0},
+            "places365": {"split": "val", "images": None, "categories": None, "per_category": None, "limit": None,
+                          "seed": 0},
             "agentic-renders": {"view": "corner_eye", "protocol": None},
         },
         "annotators": {
@@ -53,32 +53,30 @@ DEFAULTS: dict = {
     },
     "run": {
         "formats": {"sformat": "auto", "rformat": "auto", "sopt": {}, "ropt": {}},
-        "metrics": {"k": 5, "ref_sample": None, "repeats": 10, "seed": 0, "chunk": 2048},
+        "categories": "config/categories.yaml",
+        "adapt": {"pool": "data/places365_train_indoor", "centre": "auto", "offsets": True, "min_synthetic": 10,
+                  "min_pool": 50, "strip": True, "max_directions": 64, "pool_per_category": 2000, "folds": 2, "seed": 0},
+        "metrics": {"k": 5, "ref_sample": None, "repeats": 10, "seed": 0, "chunk": 2048, "random_floor": True,
+                    "mean_floor": True},
         "outputs": {"closest_pairs": 100, "previews": True,
-                    "domain_removed": {"directions": ["data/domain/dinov2_stockq_vs_places_rooms.npz",
-                                                      "data/domain/clip_stockq_vs_places_rooms.npz",
-                                                      "data/domain/siglip_stockq_vs_places_rooms.npz"],
-                                       "previews": ["projection"]}},
+                    "unadapted": {"enabled": True, "previews": ["projection"]}},
     },
     "preview": {
         "colour": {"by": "margin", "margin_range": "auto"},
-        "projection": {"method": "pca", "max_reference_points": 5000, "seed": 0, "marker_size": 16,
+        "projection": {"style": "blobs", "method": "pca", "max_reference_points": 5000, "seed": 0, "marker_size": 16,
+                       "raster": [480, 384], "blobs": {"opacity": 0.6},
                        "pca": {"fit_on": "pooled", "components": [1, 2]},
                        "umap": {"metric": "cosine", "n_neighbors": 15, "min_dist": 0.1}},
         "decision": {"scale": "linear", "marker_size": 16},
-        "sheet": {"n_random": 8, "n_pairs": 12, "pairs_per_row": 4, "thumb": [256, 192], "seed": 0},
+        "sheet": {"mode": "coverage", "n_random": 8, "n_pairs": 12, "pairs_per_row": 4, "thumb": [256, 192], "seed": 0,
+                  "coverage": {"areas": 6, "examples": 4, "pairs": 8}},
+        "categories": {"cols": 4, "max_panels": 16, "marker_size": 14},
         "figure": {"dpi": 140},
-    },
-    "domain": {
-        "fit_labels": ["bedroom", "kitchen", "bathroom"],
-        "holdout_labels": ["living_room", "dining_room"],
-        "label_map": {},
-        "n_directions": 1,
     },
 }
 
 # maps whose keys are data (format options, label names), not setting names
-FREE = {("run", "formats", "sopt"), ("run", "formats", "ropt"), ("domain", "label_map")}
+FREE = {("run", "formats", "sopt"), ("run", "formats", "ropt")}
 
 ENUMS = {
     ("preview", "colour", "by"): ("margin", "covered"),
@@ -178,6 +176,19 @@ def validate(cfg: dict) -> dict:
     _check(m["ref_sample"] is None or (isinstance(m["ref_sample"], int) and m["ref_sample"] > m["k"]),
            "run.metrics.ref_sample must be null or an integer above k")
     _check(isinstance(m["chunk"], int) and m["chunk"] >= 1, "run.metrics.chunk must be an integer >= 1")
+    _check(isinstance(m["random_floor"], bool) and isinstance(m["mean_floor"], bool),
+           "run.metrics.random_floor and mean_floor must be true or false")
+    a = cfg["run"]["adapt"]
+    _check(a["pool"] is None or isinstance(a["pool"], str), "run.adapt.pool must be null or a path")
+    _check(a["centre"] in ("auto", True, False), "run.adapt.centre must be auto, true or false")
+    _check(all(isinstance(a[k], bool) for k in ("offsets", "strip")), "run.adapt.offsets and strip must be true or false")
+    _check(all(isinstance(a[k], int) and a[k] >= 2 for k in ("min_synthetic", "min_pool")),
+           "run.adapt.min_synthetic and min_pool must be integers >= 2")
+    _check(isinstance(a["max_directions"], int) and a["max_directions"] >= 1, "run.adapt.max_directions must be an integer >= 1")
+    _check(a["pool_per_category"] is None or (isinstance(a["pool_per_category"], int) and a["pool_per_category"] >= 2),
+           "run.adapt.pool_per_category must be null or an integer >= 2")
+    _check(isinstance(a["folds"], int) and a["folds"] >= 1, "run.adapt.folds must be an integer >= 1 (1 = no cross-fitting)")
+    _check(isinstance(a["seed"], int), "run.adapt.seed must be an integer")
     mr = cfg["preview"]["colour"]["margin_range"]
     _check(mr == "auto" or (isinstance(mr, list) and len(mr) == 2 and 0 < mr[0] < 1 < mr[1]),
            "preview.colour.margin_range must be auto or [lo, hi] with 0 < lo < 1 < hi")
@@ -185,23 +196,32 @@ def validate(cfg: dict) -> dict:
         t = _get(cfg, path)
         _check(isinstance(t, list) and len(t) == 2 and all(isinstance(x, int) and x > 0 for x in t),
                f"{'.'.join(path)} must be [width, height]")
+    ps = cfg["preview"]["sheet"]
+    _check(ps["mode"] in ("coverage", "pairs"), "preview.sheet.mode must be coverage or pairs")
+    _check(all(isinstance(v, int) and v >= 1 for v in ps["coverage"].values()),
+           "preview.sheet.coverage: areas, examples and pairs must be integers >= 1")
+    pc = cfg["preview"]["categories"]
+    _check(all(isinstance(pc[k], int) and pc[k] >= 1 for k in ("cols", "max_panels")) and pc["marker_size"] > 0,
+           "preview.categories: cols and max_panels must be integers >= 1, marker_size > 0")
     p = cfg["preview"]["projection"]
+    _check(p["style"] in ("blobs", "margin", "density"), "preview.projection.style must be blobs, margin or density")
+    _check(isinstance(p["raster"], list) and len(p["raster"]) == 2 and all(isinstance(x, int) and x >= 16 for x in p["raster"]),
+           "preview.projection.raster must be [width, height], at least 16 each")
+    _check(0 < p["blobs"]["opacity"] <= 1, "preview.projection.blobs.opacity must be in (0, 1]")
     _check(p["max_reference_points"] is None or p["max_reference_points"] > 0,
            "preview.projection.max_reference_points must be null or > 0")
     c = p["pca"]["components"]
     _check(isinstance(c, list) and len(c) == 2 and all(isinstance(x, int) and x >= 1 for x in c) and c[0] != c[1],
            "preview.projection.pca.components must be two different component numbers, e.g. [1, 2]")
-    d = cfg["domain"]
-    _check(isinstance(d["fit_labels"], list) and len(d["fit_labels"]) > 0, "domain.fit_labels must be a non-empty list")
-    _check(isinstance(d["holdout_labels"], list), "domain.holdout_labels must be a list (may be empty)")
-    _check(not set(d["fit_labels"]) & set(d["holdout_labels"]), "domain.fit_labels and holdout_labels must not overlap")
-    _check(isinstance(d["n_directions"], int) and 1 <= d["n_directions"] <= len(d["fit_labels"]),
-           "domain.n_directions must be an integer from 1 to the number of fit labels")
-    dr = cfg["run"]["outputs"]["domain_removed"]
-    _check(isinstance(dr["directions"], list) and all(isinstance(x, str) for x in dr["directions"]),
-           "run.outputs.domain_removed.directions must be a list of paths (empty = off)")
-    _check(isinstance(dr["previews"], list) and set(dr["previews"]) <= set(PREVIEWS),
-           f"run.outputs.domain_removed.previews must be a list of {', '.join(PREVIEWS)}")
+    pv = cfg["run"]["outputs"]["previews"]
+    _check(isinstance(pv, bool) or (isinstance(pv, list) and set(pv) <= set(PREVIEWS)),
+           f"run.outputs.previews must be true, false or a list of {', '.join(PREVIEWS)}")
+    _check(cfg["run"]["categories"] is None or isinstance(cfg["run"]["categories"], str),
+           "run.categories must be null or a path")
+    ua = cfg["run"]["outputs"]["unadapted"]
+    _check(isinstance(ua["enabled"], bool), "run.outputs.unadapted.enabled must be true or false")
+    _check(isinstance(ua["previews"], list) and set(ua["previews"]) <= set(PREVIEWS),
+           f"run.outputs.unadapted.previews must be a list of {', '.join(PREVIEWS)}")
     return cfg
 
 

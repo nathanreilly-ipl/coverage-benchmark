@@ -15,6 +15,8 @@ dependencies = [
     "pyyaml>=6.0.3",
     "umap-learn>=0.5.12",
     "open-clip-torch>=3.3.0",
+    "scikit-learn>=1.9",
+    "scipy>=1.18",
 ]
 
 [project.scripts]

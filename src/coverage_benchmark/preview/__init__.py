@@ -2,10 +2,15 @@
 reference_coverage.csv, closest_pairs.csv, embeddings/), so they can be redrawn with other
 settings (config/preview.yaml) without recomputing anything:
 
-    projection.png        2D map of both sets (UMAP or PCA), reference points coloured by coverage
+    projection.png        2D map of both sets (PCA or UMAP); by default each category's reference rows as a
+                          wash of its colour (opacity following their density) under the synthetic rows
     decision.png          each reference point's radius against its nearest-synthetic distance: the
                           coverage decision itself, no projection
-    comparison_sheet.jpg  random synthetic and reference images, then the closest pairs
+    coverage_sheet.jpg    (sheet mode coverage, the default) uncovered areas with example images, then
+                          covered pairs, each beside the projection with its rows highlighted
+    comparison_sheet.jpg  (sheet mode pairs) random synthetic and reference images, then the closest pairs
+    categories.png        one panel per shared category: that category's synthetic and reference
+                          rows in the same colour on the projection, every other row as context
 
 Colour by margin: a reference point's nearest-synthetic distance divided by its k-NN radius, so
 below 1 is covered and near misses read as a gradient. Everything is on the full reference.
@@ -28,12 +33,13 @@ class Embeddings:
     ids: list[str]
     labels: list[str]
     sources: list[str] | None
+    categories: list[str] | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Embeddings":
         z = np.load(path)
-        sources = z["sources"].tolist() if "sources" in z.files else None
-        return cls(z["X"], z["ids"].tolist(), z["labels"].tolist(), sources)
+        get = lambda name: z[name].tolist() if name in z.files else None  # noqa: E731
+        return cls(z["X"], z["ids"].tolist(), z["labels"].tolist(), get("sources"), get("categories"))
 
 
 @dataclass
@@ -46,6 +52,9 @@ class RunOutputs:
     nearest_distance: np.ndarray
     covered: np.ndarray
     pairs: list[tuple[str, str, float]]   # (synthetic id, reference id, distance), closest first
+    nearest_synthetic: list[str] | None = None   # per reference row: the nearest synthetic row's id
+    floor_distance: np.ndarray | None = None   # per reference row: nearest random-floor point (None: no floor)
+    floor_covered: np.ndarray | None = None
 
     @property
     def margin(self) -> np.ndarray:
@@ -66,14 +75,21 @@ class RunOutputs:
         if (run_dir / "closest_pairs.csv").exists():
             with open(run_dir / "closest_pairs.csv", newline="") as fh:
                 pairs = [(r["synthetic_id"], r["reference_id"], float(r["distance"])) for r in csv.DictReader(fh)]
+        has_floor = bool(aligned) and aligned[0].get("floor_distance", "") != ""
         return cls(run_dir, report, syn, ref,
                    np.array([float(r["radius"]) for r in aligned]),
                    np.array([float(r["distance"]) for r in aligned]),
-                   np.array([r["covered"] == "1" for r in aligned]), pairs)
+                   np.array([r["covered"] == "1" for r in aligned]), pairs,
+                   [r["nearest_synthetic"] for r in aligned],
+                   np.array([float(r["floor_distance"]) for r in aligned]) if has_floor else None,
+                   np.array([r["floor_covered"] == "1" for r in aligned]) if has_floor else None)
 
 
-def make_all(run_dir: Path, cfg: dict, log: Callable = print, which=("projection", "decision", "sheet")) -> list[Path]:
+def make_all(run_dir: Path, cfg: dict, log: Callable = print,
+             which=("projection", "decision", "sheet", "categories")) -> list[Path]:
     """Write the previews named in `which` into `run_dir`; `cfg` is the preview step's settings."""
+    from .categories import category_panels
+    from .coverage_sheet import coverage_sheet
     from .decision import decision_plot
     from .projection import projection_map
     from .sheet import comparison_sheet
@@ -85,7 +101,14 @@ def make_all(run_dir: Path, cfg: dict, log: Callable = print, which=("projection
         written.append(decision_plot(out, cfg, out.run_dir / "decision.png"))
     if "sheet" in which:
         if out.syn.sources is None or out.ref.sources is None:
-            log("  comparison sheet skipped: the run's embeddings record no image files")
+            log("  sheet skipped: the run's embeddings record no image files")
+        elif cfg["sheet"]["mode"] == "coverage":
+            written.append(coverage_sheet(out, cfg, out.run_dir / "coverage_sheet.jpg"))
         else:
             written.append(comparison_sheet(out, cfg, out.run_dir / "comparison_sheet.jpg"))
+    if "categories" in which:
+        if out.syn.categories is None or out.ref.categories is None:
+            log("  categories preview skipped: the run has no shared categories (run.categories)")
+        else:
+            written.append(category_panels(out, cfg, out.run_dir / "categories.png"))
     return written

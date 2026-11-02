@@ -159,6 +159,30 @@ def test_places365_adapter(tmp_path):
     assert {r["label"] for r in sub.kept()} == {"bedroom", "church/indoor"}
 
 
+def test_places365_training_split_and_categories(tmp_path):
+    raw = _places_raw(tmp_path)
+    lines = []
+    for i in range(6):                                       # training names repeat across categories
+        cat = ["/b/bedroom", "/c/church/indoor"][i % 2]
+        name = f"{cat}/{i // 2 + 1:08d}.jpg"
+        write_png(raw / "data_large" / name.lstrip("/"), i)
+        lines.append(f"{name} {0 if cat == '/b/bedroom' else 2}\n")
+    lines.append("/b/beach/00000001.jpg 1\n")              # listed, not on disk: left out by --categories
+    (raw / "places365_train_standard.txt").write_text("".join(lines))
+    m = adapt(Places365(raw, split="train", categories="bedroom, church/indoor"), tmp_path / "train")
+    assert len(m.rows) == 6
+    assert len({r["id"] for r in m.rows}) == 6
+    r = next(r for r in m.rows if r["label"] == "church/indoor")
+    assert r["id"].startswith("Places365_train_c_church_indoor_") and r["path"].startswith("data_large/c/church/indoor/")
+    assert m.meta["stages"][0]["options"]["categories"] == "bedroom, church/indoor"
+    val = adapt(Places365(raw, categories="beach"), tmp_path / "val")
+    assert {r["label"] for r in val.rows} == {"beach"} and len(val.rows) == 4
+    with pytest.raises(FileNotFoundError, match="beach"):
+        adapt(Places365(raw, split="train"), tmp_path / "all")
+    with pytest.raises(ValueError, match="unknown Places365 categories"):
+        adapt(Places365(raw, categories="ballroom"), tmp_path / "bad")
+
+
 def test_agentic_renders_adapter(render_tree, tmp_path):
     m = adapt(AgenticRendersAdapter(render_tree), tmp_path / "prep")
     assert len(m.rows) == 16

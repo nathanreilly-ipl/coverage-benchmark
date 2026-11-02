@@ -63,12 +63,15 @@ class EmbeddingSet:
     labels: list[str | None]
     provenance: dict = field(default_factory=dict)
     sources: list[str] | None = None     # the file each row came from, when items are files (preview sheets)
+    categories: list[str] | None = None  # shared category per row (categories.py), set by the run
 
     def __post_init__(self):
         if not (len(self.X) == len(self.ids) == len(self.labels)):
             raise ValueError(f"{len(self.X)} rows, {len(self.ids)} ids, {len(self.labels)} labels")
-        if self.sources is not None and len(self.sources) != len(self.ids):
-            raise ValueError(f"{len(self.sources)} sources for {len(self.ids)} rows")
+        for name in ("sources", "categories"):
+            v = getattr(self, name)
+            if v is not None and len(v) != len(self.ids):
+                raise ValueError(f"{len(v)} {name} for {len(self.ids)} rows")
         if len(set(self.ids)) != len(self.ids):
             raise ValueError("item ids are not unique")
 
@@ -83,6 +86,7 @@ def visit_method(s_cls: type[SFormat]) -> str:
 
 class SFormat(ABC):
     name: ClassVar[str]
+    label_source: str | None = None      # which table of config/categories.yaml its labels use
 
     def __init__(self, root: Path):
         self.root = Path(root)
@@ -99,6 +103,9 @@ class RFormat(ABC):
     """Concrete formats take `cache_dir` and `log` keywords besides their own options; `run`
     passes both."""
     name: ClassVar[str]
+    centre: ClassVar[bool] = False       # adapt.centre auto: whether this space is centred on the reference mean
+
+    label_source: str | None = None      # which table of config/categories.yaml its labels use
 
     def __init__(self, root: Path, cache_dir: Path | None = None, log=print):
         self.root = Path(root)
@@ -110,7 +117,13 @@ class RFormat(ABC):
     def validate(cls, root: Path) -> Validation: ...
 
     @abstractmethod
-    def embed_reference(self) -> EmbeddingSet: ...
+    def embed_reference(self, ids: set[str] | None = None) -> EmbeddingSet:
+        """The reference rows (only those in `ids`, when given) in this space."""
+
+    def reference_items(self) -> list[Item] | None:
+        """The reference rows without embedding them (id, file, label), or None when the format
+        cannot list them; a format that can serves as an adaptation pool (adapt.py)."""
+        return None
 
     @abstractmethod
     def distance(self, A: np.ndarray, B: np.ndarray) -> np.ndarray:
@@ -122,6 +135,16 @@ class RFormat(ABC):
 
     def kernel_features(self, X: np.ndarray) -> np.ndarray | None:
         """Features Phi with similarity(X, X) = Phi Phi^T, when the kernel has them (cheap Vendi)."""
+        return None
+
+    def null_samples(self, n: int, dim: int, rng: np.random.Generator) -> np.ndarray | None:
+        """`n` contentless points of this space (the random floor's set), or None when the format
+        cannot define them."""
+        return None
+
+    def mean_samples(self, ref: np.ndarray, n: int, rng: np.random.Generator) -> np.ndarray | None:
+        """`n` near-copies of the mean of `ref` (the mean floor's set: a set that covers much of the
+        reference only when the space has a hub), or None when the format cannot define them."""
         return None
 
     @classmethod

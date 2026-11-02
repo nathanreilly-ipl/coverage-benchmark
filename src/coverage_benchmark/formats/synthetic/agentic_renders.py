@@ -6,12 +6,14 @@ read per run (`view`, default corner_eye). Renders made under several camera pro
 unless `protocol` picks one, so differently framed images never mix silently.
 
 Item ids are the render's path relative to the root: agentic-scenes row ids repeat across
-corpora that reuse a spec.
+corpora that reuse a spec. Labels are the room type, or, where agentic-scenes has none for it
+(`other`), the type the room id declares ('craft-room_0/0' -> 'craft_room').
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -43,6 +45,15 @@ def sidecars(root: Path, ordered: bool = True) -> Iterator[tuple[Path, dict]]:
             yield p, rec
 
 
+def room_label(rec: dict) -> str:
+    """The room type, or for `other` the type declared in the room id: 'craft-room_0/0' ->
+    'craft_room', 3D-FRONT 'Balcony-3322' -> 'balcony'."""
+    if rec["room_type"] != "other":
+        return rec["room_type"]
+    declared = re.sub(r"[-_]\d+(/\d+)?$", "", str(rec.get("room_id", "")))
+    return re.sub(r"[-\s]+", "_", declared).lower() or "other"
+
+
 def read_renders(root: Path, view: str = "corner_eye", protocol: str | None = None) -> list[Render]:
     root = Path(root)
     found = [(p, rec) for p, rec in sidecars(root) if rec["view"] == view]
@@ -60,12 +71,13 @@ def read_renders(root: Path, view: str = "corner_eye", protocol: str | None = No
     for p, rec in found:
         png = p.with_suffix(".png")
         rel = png.relative_to(root).with_suffix("").as_posix()
-        out.append(Render(Item(rel, png, rec["room_type"]), rec["row_id"], rec["view"], rec["protocol"]["hash"]))
+        out.append(Render(Item(rel, png, room_label(rec)), rec["row_id"], rec["view"], rec["protocol"]["hash"]))
     return out
 
 
 class AgenticRenders(SFormat):
     name = "agentic-renders"
+    label_source = "agentic-renders"
 
     def __init__(self, root: Path, view: str = "corner_eye", protocol: str | None = None):
         super().__init__(root)

@@ -5,8 +5,9 @@
 # Default options of each adapter; `prepare <adapter> --flag` overrides them for one run.
 adapters:
   places365:
-    split: val            # only the validation split is supported so far
-    images: null          # image folder under --src; null = val_large, else val_256
+    split: val            # val, or train (places365_train_standard.txt)
+    images: null          # image folder under --src; null = val_large, else val_256 (train: data_large, else data_256)
+    categories: null      # comma-separated labels to read, e.g. living_room,library/indoor; null = all
     per_category: null    # random images per category; null = all
     limit: null           # random images overall, after per_category; null = all
     seed: 0

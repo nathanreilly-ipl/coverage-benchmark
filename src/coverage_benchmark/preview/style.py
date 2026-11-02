@@ -116,5 +116,8 @@ def headline(report: dict) -> str:
     ceil = f", ceiling {m['ceiling']['coverage']['mean']:.3f}" if m["ceiling"] else ""
     full = report["full_reference"]["coverage"]
     variant = f"{report['variant']}\n" if report.get("variant") else ""
-    return (f"{variant}coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{ceil}; "
-            f"on the full reference (drawn here): {full:.3f}  (k={report['k']})")
+    fl = report.get("floor")
+    floor = f", random floor {fl['matched']['coverage']['mean']:.3f}" if fl else ""
+    full_floor = f" (floor {fl['full_reference']['coverage']:.3f})" if fl else ""
+    return (f"{variant}coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{floor}{ceil}; "
+            f"on the full reference (drawn here): {full:.3f}{full_floor}  (k={report['k']})")

@@ -1,0 +1,76 @@
+# Shared room categories: every dataset maps its own labels onto this one vocabulary, so a run can
+# compare like with like (coverage of reference bedrooms by synthetic bedrooms, whether a
+# synthetic room's nearest reference image is of the same category, the categories preview).
+# Labels a table does not list are n/a: shown as context, left out of per-category numbers.
+# Mappings are deliberately conservative: only clear matches; edit freely.
+# Labels are matched lowercased, with hyphens and spaces read as underscores.
+# Used through run.categories in run.yaml (null = no categories).
+
+vocabulary:
+  bedroom: bedrooms, guest rooms, children's rooms, nurseries, dorm and hotel rooms
+  bathroom: bathrooms and showers
+  kitchen: home kitchens
+  dining_room: dining rooms
+  living_room: living rooms, TV rooms, home theatres, playrooms, combined living-dining rooms
+  office: home offices and offices
+  library: home and public libraries
+  studio: craft, art and music rooms
+  hallway: corridors, entrance halls, staircases
+  closet: closets, dressing rooms, pantries, storage rooms
+  utility: utility and laundry rooms
+  garage: garages
+  basement: basements
+  attic: attics
+
+# One table per label source. A synthetic format names its source (agentic-renders); a prepared
+# reference directory's source is the adapter that made it (places365, agentic-renders).
+maps:
+  agentic-renders:        # agentic-scenes room types, or the room type a spec declared
+    bedroom: bedroom
+    guest_room: bedroom
+    bathroom: bathroom
+    kitchen: kitchen
+    dining_room: dining_room
+    living_room: living_room
+    living_dining: living_room
+    office: office          # also 3D-FRONT libraries, which agentic-scenes maps to office
+    home_office: office
+    home_library: library
+    craft_room: studio
+    music_room: studio
+    hallway: hallway
+    closet: closet
+    utility: utility
+  places365:              # Places365 category names without the letter prefix
+    bedroom: bedroom
+    bedchamber: bedroom
+    childs_room: bedroom
+    nursery: bedroom
+    dorm_room: bedroom
+    hotel_room: bedroom
+    youth_hostel: bedroom
+    bathroom: bathroom
+    shower: bathroom
+    kitchen: kitchen
+    dining_room: dining_room
+    living_room: living_room
+    television_room: living_room
+    home_theater: living_room
+    playroom: living_room
+    home_office: office
+    office: office
+    library/indoor: library
+    art_studio: studio
+    artists_loft: studio
+    music_studio: studio
+    corridor: hallway
+    entrance_hall: hallway
+    staircase: hallway
+    closet: closet
+    dressing_room: closet
+    pantry: closet
+    storage_room: closet
+    utility_room: utility
+    garage/indoor: garage
+    basement: basement
+    attic: attic

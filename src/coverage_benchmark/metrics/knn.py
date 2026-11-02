@@ -92,16 +92,18 @@ def matched(ref: np.ndarray, syn: np.ndarray, dist: Distance, k: int = 5, ref_sa
             repeats: int = 10, seed: int = 0, labels=None, chunk: int = CHUNK) -> dict:
     """PRDC with the reference subsampled to `ref_sample` rows (default: the synthetic set's
     size) `repeats` times, plus the ceiling from a held-out reference sample of len(syn) rows
-    drawn alongside each subsample. `labels` (one per reference row) adds coverage per label."""
+    drawn alongside each subsample. `labels` (one per reference row) adds coverage per label as
+    `by_label`; a dict {name: labels} adds one `by_<name>` per entry."""
     n_ref, n_syn = len(ref), len(syn)
     m = min(ref_sample or n_syn, n_ref)
     if m == n_ref:
         repeats = 1                                      # every draw would be the whole reference
     ceiling_ok = n_ref >= m + n_syn
-    labels = None if labels is None else np.asarray(labels, dtype=object)
+    groups = {} if labels is None else (labels if isinstance(labels, dict) else {"label": labels})
+    groups = {name: np.asarray(v, dtype=object) for name, v in groups.items()}
     rng = np.random.default_rng(seed)
     runs, ceilings = defaultdict(list), defaultdict(list)
-    by_label = defaultdict(lambda: {"drawn": 0, "covered": 0, "ceiling_covered": 0})
+    tallies = {name: defaultdict(lambda: {"drawn": 0, "covered": 0, "ceiling_covered": 0}) for name in groups}
     for _ in range(repeats):
         perm = rng.permutation(n_ref)
         sub = perm[:m]
@@ -113,9 +115,9 @@ def matched(ref: np.ndarray, syn: np.ndarray, dist: Distance, k: int = 5, ref_sa
             ceil = prdc(ref[sub], ref[perm[m:m + n_syn]], dist, k, chunk)
             for name in METRICS:
                 ceilings[name].append(getattr(ceil, name))
-        if labels is not None:
-            for i, lab in enumerate(labels[sub]):
-                b = by_label[lab]
+        for name, lab_arr in groups.items():
+            for i, lab in enumerate(lab_arr[sub]):
+                b = tallies[name][lab]
                 b["drawn"] += 1
                 b["covered"] += int(res.ref_covered[i])
                 b["ceiling_covered"] += int(ceil.ref_covered[i]) if ceil is not None else 0
@@ -124,11 +126,11 @@ def matched(ref: np.ndarray, syn: np.ndarray, dist: Distance, k: int = 5, ref_sa
            "ceiling": {name: _stats(ceilings[name]) for name in METRICS} if ceiling_ok else None}
     if not ceiling_ok:
         out["ceiling_note"] = f"needs {m + n_syn} reference rows (ref_sample + n_syn), have {n_ref}"
-    if labels is not None:
-        out["by_label"] = {
+    for name, tally in tallies.items():
+        out[f"by_{name}"] = {
             str(lab): {"drawn": b["drawn"], "coverage": b["covered"] / b["drawn"],
                        "ceiling": b["ceiling_covered"] / b["drawn"] if ceiling_ok else None}
-            for lab, b in sorted(by_label.items(), key=lambda kv: str(kv[0]))}
+            for lab, b in sorted(tally.items(), key=lambda kv: str(kv[0]))}
     return out
 
 

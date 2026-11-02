@@ -2,7 +2,6 @@
 
     coverage-bench run SYNTH_DIR REF_DIR -o OUT [--sformat auto] [--rformat auto] [--sopt K=V] [--ropt K=V]
     coverage-bench preview RUN_DIR
-    coverage-bench domain SYNTH_DIR REF_DIR -o FILE [--fit a,b] [--holdout c,d]
     coverage-bench formats
     coverage-bench prepare <adapter> --src RAW --out DIR [adapter options]
     coverage-bench annotate DIR <annotator> [--all] [--force] [--opt K=V]
@@ -64,33 +63,14 @@ def cmd_run(a) -> int:
     return 0
 
 
-def cmd_domain(a) -> int:
-    from .domain import summary
-    from .run import estimate_domain
-    shortcuts = {"sformat": "run.formats.sformat", "rformat": "run.formats.rformat",
-                 "n_directions": "domain.n_directions", "cache_dir": "embed.cache.dir"}
-    cfg = _config(a, [f"{key}={getattr(a, name)}" for name, key in shortcuts.items() if getattr(a, name) is not None])
-    if a.fit is not None:
-        cfg["domain"]["fit_labels"] = [x for x in a.fit.split(",") if x]
-    if a.holdout is not None:
-        cfg["domain"]["holdout_labels"] = [x for x in a.holdout.split(",") if x]
-    cfg["run"]["formats"]["sopt"].update(_kv(a.sopt, "--sopt"))
-    cfg["run"]["formats"]["ropt"].update(_kv(a.ropt, "--ropt"))
-    directions, checks = estimate_domain(a.synth_dir, a.ref_dir, a.out, cfg, log=_log)
-    print(summary(checks))
-    print(f"-> {a.out} ({directions.D.shape[0]} direction(s), {directions.meta['embedder_tag']}); "
-          f"use with --ropt project_out={a.out}")
-    return 0
-
-
 def cmd_preview(a) -> int:
     from .preview import make_all
     from .run import SECONDARY_DIR
     cfg = _config(a)
     written = make_all(a.run_dir, cfg["preview"], log=_log)
     secondary = a.run_dir / SECONDARY_DIR
-    if (secondary / "report.json").exists():                  # the domain-removed output, when the run made one
-        written += make_all(secondary, cfg["preview"], log=_log, which=cfg["run"]["outputs"]["domain_removed"]["previews"])
+    if (secondary / "report.json").exists():                  # the run without adaptation, when it wrote one
+        written += make_all(secondary, cfg["preview"], log=_log, which=cfg["run"]["outputs"]["unadapted"]["previews"])
     for p in written:
         print(f"-> {p}")
     return 0
@@ -204,21 +184,6 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--no-preview", action="store_true", help="skip the preview images (run.outputs.previews=false)")
     _config_args(p)
     p.set_defaults(fn=cmd_run)
-
-    p = sub.add_parser("domain", help="estimate the render-vs-photo direction from content-matched labels (config/domain.yaml)")
-    p.add_argument("synth_dir", type=Path)
-    p.add_argument("ref_dir", type=Path)
-    p.add_argument("-o", "--out", type=Path, required=True, help="directions file to write (.npz, with a .json beside it)")
-    p.add_argument("--fit", help="comma-separated labels to estimate from (domain.fit_labels)")
-    p.add_argument("--holdout", help="comma-separated labels to check on (domain.holdout_labels); empty for none")
-    p.add_argument("--n-directions", type=int, help="directions to estimate (domain.n_directions)")
-    p.add_argument("--sformat", help="synthetic format name, or auto")
-    p.add_argument("--rformat", help="reference format name, or auto: the space the directions live in")
-    p.add_argument("--sopt", action="append", default=[], metavar="KEY=VALUE", help="synthetic format option")
-    p.add_argument("--ropt", action="append", default=[], metavar="KEY=VALUE", help="reference format option")
-    p.add_argument("--cache-dir", type=Path, help="embedding cache directory (embed.cache.dir)")
-    _config_args(p)
-    p.set_defaults(fn=cmd_domain)
 
     p = sub.add_parser("preview", help="draw a finished run's preview images again (config/preview.yaml)")
     p.add_argument("run_dir", type=Path)

@@ -107,10 +107,11 @@ All computed with R's distance and similarity.
 - `embeddings/{synthetic,reference}.npz`: vectors, ids, labels, source files.
 - Previews, drawn from the files above (`preview/`; `coverage-bench preview RUN_DIR` redraws them):
   `projection.png` (PCA, fitted on both sets or the reference, any two components; or UMAP with a
-  chosen metric), `decision.png` (radius vs nearest-synthetic
-  distance with y = x: the coverage decision without projection), `comparison_sheet.jpg` (random
-  samples, then the closest pairs). Reference points are coloured by margin = nearest-synthetic
-  distance / radius on a diverging log scale around 1, or binary covered / not covered.
+  chosen metric; drawn as category washes, as points coloured by margin = nearest-synthetic distance /
+  radius on a diverging log scale around 1, or as a reference density field), `decision.png` (radius
+  vs nearest-synthetic distance with y = x: the coverage decision without projection), and
+  `coverage_sheet.jpg` (uncovered areas with examples, then covered pairs, each on the projection) or
+  `comparison_sheet.jpg` (random samples, then the closest pairs).
 
 Embeddings are cached per image in one file per (dataset directory, embedder) under
 `--cache-dir`, never inside dataset directories.
@@ -179,7 +180,8 @@ and `corner_eye` (high, pitched 30 degrees down, 90 degrees wide) frames rooms u
 
 Steps 1-11 done, plus settings files (`config/`), the three post-run previews, CLIP and SigLIP
 reference formats, and domain-direction removal (in any space, also as a secondary output of every
-run); 79 tests pass. Open work beyond this plan: [BACKLOG.md](BACKLOG.md).
+run), and shared room categories (`config/categories.yaml`); 89 tests pass. Open work beyond
+this plan: [BACKLOG.md](BACKLOG.md).
 
 - **Parity**: exact. Vendi 13.52 / 24.15 / pooled 27.75; reference-to-nearest-synthetic median
   0.434, p90 0.570; within-reference median 0.282. On CPU the vectors are bit-identical to
@@ -260,6 +262,23 @@ run); 79 tests pass. Open work beyond this plan: [BACKLOG.md](BACKLOG.md).
   0.57, above reference-reference 0.44 and 0.47; density 5.8 and 9.9 where a matching
   distribution scores 1; recall 0).
 
+- **Shared categories**, `corpora` vs the Places subset: all 374 renders map, to four categories
+  (studio 233 craft rooms, office 77, library 50, living room 14); 483 of 1,685 photos map, to 14.
+  Ten categories have photos and no renders (bedroom 122, closet 57, hallway 45, bathroom 38,
+  attic 20, utility 20, dining room 17, garage 17, kitchen 15, basement 12): the corpus's missing
+  room types, by construction. Agreement (a render's nearest mapped photo is of its category,
+  against the base rate):
+
+  | | DINOv2 | CLIP | SigLIP 2 | base rate |
+  |---|---|---|---|---|
+  | office | 0.52 | 0.42 | 0.04 | 0.05 |
+  | living room | 0.07 | 0.14 | 0.00 | 0.12 |
+  | studio (craft rooms) | 0.05 | 0.00 | 0.05 | 0.06 |
+  | library | 0.00 | 0.00 | 0.00 | 0.02 |
+
+  Home offices find office photos well above chance in DINOv2 and CLIP; craft rooms do not find
+  art or music studios, so the craft_room -> studio mapping may not hold visually.
+
 Findings to act on:
 
 - **In CLIP and SigLIP, k-NN coverage has no meaningful floor**: a degenerate set at the reference
@@ -272,6 +291,14 @@ Findings to act on:
   high by construction; it is not evidence that renders look like photos. Larger synthetic sets
   (the 1,678 loop renders) and reference subsets sharpen the measure.
 - Per-label coverage needs a minimum count: labels drawn fewer than about 10 times are noise.
+
+## Adaptation (2026-10-26)
+
+The `domain` step and its secondary output are gone. Its single stock-room direction is replaced
+by the run's adaptation (`run.adapt`, `adapt.py`), now the headline: per-format centring, one
+offset per shared category fitted against a separate pool of reference-like images, then stripping,
+cross-fitted over the synthetic rows. The run without adaptation is written to `unadapted/`. Every
+report also scores the mean floor. The results above under "domain direction" predate this.
 
 ## Deferred
 

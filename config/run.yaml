@@ -8,25 +8,42 @@ formats:
   sopt: {}                # synthetic format options, e.g. {view: overhead}; --sopt KEY=VALUE adds to them
   ropt: {}                # reference format options, e.g. {where: "label in bedroom,kitchen"}; --ropt adds to them
 
+categories: config/categories.yaml   # shared room categories both sets' labels map onto; relative to the repo; null = none
+
+# Adaptation: the space the headline is measured in (src/coverage_benchmark/adapt.py). Both sets are
+# moved so they differ by what they show, not by how they were made: centring, then each shared
+# category's synthetic-vs-pool offset, then render-vs-photo classifier directions, all removed.
+adapt:
+  pool: data/places365_train_indoor   # prepared directory the reference format reads, disjoint from the
+                          # reference: what offsets and stripping are fitted against; null = neither
+  centre: auto            # subtract the reference mean, then rescale to unit length: auto = the
+                          # reference format's choice (CLIP, SigLIP 2: yes; DINOv2: no) | true | false
+  offsets: true           # one offset per shared category with enough rows on both sides
+  min_synthetic: 10       # synthetic rows a category needs for an offset
+  min_pool: 50            # pool rows a category needs for an offset
+  strip: true             # then remove classifier directions until it finds none (usually none after offsets)
+  max_directions: 64      # most directions stripping may remove
+  pool_per_category: 2000 # pool rows per category fitted on (a seeded sample); null = all
+  folds: 2                # cross-fitting: each synthetic row is moved by directions fitted without it; 1 = none
+  seed: 0                 # fold and pool sampling seed
+
 metrics:
   k: 5                    # neighbours for the k-NN radii (-k)
   ref_sample: null        # reference subsample size for the headline metrics; null = the synthetic set's size
   repeats: 10             # reference subsamples drawn (--repeats)
   seed: 0                 # subsampling seed (--seed)
   chunk: 2048             # rows per distance block; bounds memory at chunk x n
+  random_floor: true      # also score as many random directions as synthetic rows (the floor: what a
+                          # contentless set scores), overall and per category
+  mean_floor: true        # also score as many near-copies of the reference mean: high only when the space
+                          # has a hub every image sits near (uncentred CLIP, SigLIP 2)
 
 outputs:
   closest_pairs: 100      # closest synthetic/reference pairs saved to closest_pairs.csv (the sheet shows the first ones)
-  previews: true          # write the preview images after the run (--no-preview); settings in preview.yaml
-  # Secondary output: the run again with a domain direction removed from both sets, written to
-  # <out>/domain_removed/ (its own report, CSVs, embeddings and previews); the primary outputs are
-  # untouched. Works in any embedding space: each directions file records the embedder it was
-  # estimated with, and a run uses the first listed file that matches its own. Skipped, with the
-  # reason logged, when none matches, when the run already uses --ropt project_out, or with
-  # --no-preview.
-  domain_removed:
-    directions:              # files from `coverage-bench domain`, relative to the repo; [] = off
-      - data/domain/dinov2_stockq_vs_places_rooms.npz
-      - data/domain/clip_stockq_vs_places_rooms.npz
-      - data/domain/siglip_stockq_vs_places_rooms.npz
-    previews: [projection]   # which of projection, decision, sheet to draw there
+  previews: true          # preview images after the run: true (all), false (--no-preview), or a list of
+                          # projection, decision, sheet, categories; settings in preview.yaml
+  # Secondary output: the run without adaptation, written to <out>/unadapted/ (its own report,
+  # CSVs, embeddings and previews). Skipped when the run is not adapted.
+  unadapted:
+    enabled: true
+    previews: [projection]   # which of projection, decision, sheet, categories to draw there (with previews on)

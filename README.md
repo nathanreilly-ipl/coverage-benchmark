@@ -79,50 +79,81 @@ sample of that size scores. Outputs in the run directory:
 - `embeddings/`: the vectors and the files they came from. Embeddings are also cached per image
   under `~/.cache/coverage-benchmark` (`--cache-dir`, `--no-cache`).
 - Three previews (`--no-preview` skips them):
-  - `projection.png`: a 2D map of both sets, reference points coloured by margin. PCA by default
-    (fitted on both sets or on the reference, any two components), or UMAP with a chosen metric
-    (`preview.projection` in `config/preview.yaml`). A reading aid: no 2D map keeps the embedding's
+  - `projection.png`: a 2D map of both sets. PCA by default (fitted on both sets or on the reference,
+    any two components), or UMAP with a chosen metric (`preview.projection` in `config/preview.yaml`).
+    `preview.projection.style` draws it as `blobs` (the default: each shared category's reference rows
+    as a wash of its colour, opacity following their density, a line at half its peak, the synthetic
+    rows on top in the same colours), `margin` (reference points coloured by margin) or `density`
+    (the reference as a black-to-red density field). A reading aid: no 2D map keeps the embedding's
     neighbourhoods exactly.
   - `decision.png`: each reference point's radius against its nearest-synthetic distance, with
     y = x. The coverage decision itself, with no projection: under the line is covered, and the
     height above it says how far a miss is.
-  - `comparison_sheet.jpg`: random synthetic and reference images, then the closest pairs.
+  - `coverage_sheet.jpg` (`preview.sheet.mode: coverage`, the default): the uncovered reference images grouped
+    into areas, a few examples of each, then covered pairs (reference image and the synthetic image covering it),
+    each beside the projection with its rows highlighted.
+  - `comparison_sheet.jpg` (`preview.sheet.mode: pairs`): random synthetic and reference images, then the closest pairs.
+  - `categories.png`: one panel per shared category (see below).
 
 `coverage-bench preview RUN_DIR` redraws a run's previews from its saved outputs, e.g. with other
 preview settings, without recomputing anything.
 
-## Removing the render-vs-photo direction
+## Shared categories
 
-`coverage-bench domain` estimates the domain offset of a reference space, in any reference
-format (`--rformat`), from labels both sets share, so content differences cancel (per label: mean
-render minus mean photo; averaged over labels). It checks the direction on held-out labels and
-writes a directions file that records the embedder it was estimated with. Settings:
-`config/domain.yaml`.
+`config/categories.yaml` defines one vocabulary of room categories (bedroom, bathroom, kitchen,
+dining_room, living_room, office, library, studio, hallway, closet, utility, garage, basement,
+attic) and, per label source, a table mapping that source's labels onto it; anything unlisted is
+n/a. Synthetic formats name their label source (`agentic-renders`; agentic rooms typed `other`
+use the type their spec declared, e.g. `craft_room`); a prepared reference's source is its
+adapter (`places365`). Mappings are deliberately conservative; edit them freely.
 
-Every run then also writes a **secondary output**, `<out>/domain_removed/`: the same run with the
-direction removed from both sets (its own report, CSVs, embeddings, and the previews listed in
-`run.outputs.domain_removed.previews`, default the projection). The primary outputs are untouched.
-A run uses the first file in `run.outputs.domain_removed.directions` estimated in its own space,
-and skips the secondary output, saying why, when none is. `--ropt project_out=FILE` instead removes
-the direction from the primary outputs themselves.
+With categories (`run.categories`, null to switch off) a run reports, per category: how many rows
+each set holds, coverage of the category's reference rows by the category's synthetic rows alone
+(at matched n, with its ceiling when the reference is large enough), and agreement: the share of
+its synthetic rows whose nearest mapped reference row is of the same category, against the base
+rate. `categories.png` draws one panel per category on the projection: that category's reference
+rows (circles) and synthetic rows (dark diamonds) in one hue, everything else gray.
+
+## Adaptation: the space the headline is measured in
+
+Renders and photos differ by how they were made as well as by what they show. Before measuring,
+a run moves both sets (`run.adapt`, `src/coverage_benchmark/adapt.py`):
+
+1. **Centring**: subtract the reference mean from every vector and rescale to unit length.
+   `centre: auto` follows the reference format: on for CLIP and SigLIP 2, whose embeddings share a
+   large common component (without it, near-copies of the reference mean cover 0.90 to 0.95 of the
+   reference), off for DINOv2.
+2. **Room-type offsets**: every shared category (`run.categories`) with at least `min_synthetic`
+   synthetic rows and `min_pool` pool rows gets one offset, its average synthetic row minus its
+   average pool row; the offsets are removed from every vector, so each such category's averages
+   coincide. Categories below the thresholds, and synthetic labels outside the shared categories,
+   are listed in the report.
+3. **Stripping**: a render-vs-photo classifier's directions are removed until it finds none
+   (`strip`, on by default). After the offsets it usually finds nothing; it matters for rows
+   whose category got no offset.
+
+The directions are fitted against the **pool** (`adapt.pool`, default the Places365 training
+photos of indoor categories without people, `data/places365_train_indoor`): a prepared directory
+the reference format reads, disjoint from the reference, so nothing is fitted on the images being
+measured. They are **cross-fitted** (`folds`, default 2): each synthetic row is moved by
+directions fitted without it. The report's `adaptation` block lists what was applied and checks,
+per category, the gap between the average synthetic and pool rows before and after, beside the
+gap sampling alone gives. The run without adaptation is also written, to `<out>/unadapted/`.
+
+The pool is prepared like the reference:
 
 ```
-R="label in bedroom,kitchen,bathroom,living_room,dining_room"
-uv run coverage-bench prepare places365 --src $P --out data/places365_val_rooms
-uv run coverage-bench filter data/places365_val_rooms --where "places365.io == indoor" --where "$R"
-uv run coverage-bench annotate data/places365_val_rooms person
-uv run coverage-bench filter data/places365_val_rooms --where "places365.io == indoor" --where "$R" --where "person.max_score < 0.5"
-for f in dinov2 clip siglip; do                                    # fit bedroom/kitchen/bathroom, check living/dining
-  uv run coverage-bench domain ../agentic-scenes/outputs/stock_q data/places365_val_rooms \
-      --rformat image-manifest-$f -o data/domain/${f}_stockq_vs_places_rooms.npz
-done
+I=$(python3 -c "print(','.join(c.split('/', 2)[2] for c, v in (l.split() for l in open('$P/IO_places365.txt')) if v == '1'))")
+uv run coverage-bench prepare places365 --src $P --out data/places365_train_indoor --split train --categories "$I"
+uv run coverage-bench filter data/places365_train_indoor --where "places365.io == indoor"
+uv run coverage-bench annotate data/places365_train_indoor person
+uv run coverage-bench filter data/places365_train_indoor --where "places365.io == indoor" --where "person.max_score < 0.5"
 ```
 
-Caution for CLIP and SigLIP: their embeddings share a large common component (photos' mean
-cosine to each other about 0.45, against 0.03 in DINOv2), so a point near the reference mean falls
-inside most k-NN balls. 374 near-copies of the reference mean score coverage 0.90 (CLIP) and 0.95
-(SigLIP) against 0.09 in DINOv2. Coverage in those spaces, and how it changes when a direction is
-removed, needs that floor beside it.
+(`$P/data_large/` must hold the training images of those categories.) `--set run.adapt.pool=null`
+measures without offsets or stripping; centring still follows `run.adapt.centre`. Every report also
+scores the **mean floor** (`run.metrics.mean_floor`): as many near-copies of the reference mean as
+synthetic rows, high only when the space has a hub every image sits near.
 
 ## Settings
 

@@ -25,6 +25,14 @@ annotators:
     batch: 32
     workers: 8            # image-decoding processes
     floor: 0.3            # boxes scoring at least this count towards person.count and person.max_area
+  room_view:              # linear probes on the three embeddings, trained on hand labels (annotators/room_view.py)
+    labels: config/room_view_labels.csv                      # id, path, view (R/C/O/V), animal (1/0); repo-relative
+    labels_root: /mnt/data/nathan.reilly/datasets/places365  # the directory the labels' paths are relative to
+    folds: 10             # labelled images in the annotated directory are scored out-of-fold
+    seed: 0
+  holdout:                # a fixed pseudo-random part per image, to split one directory into disjoint sets
+    parts: 100            # part numbers 0..parts-1; e.g. --where "holdout.part < 10" keeps a tenth
+    salt: coverage-benchmark/holdout/0   # changing it draws a different split (needs annotate --force)
 
 # Contact sheets written by `filter --sheets`.
 sheets:

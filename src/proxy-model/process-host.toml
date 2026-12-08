@@ -1,0 +1,19 @@
+# process-host settings for the proxy fine-tunes (see ~/projects/process-host/README.md).
+# One host job in the non-pre-emptible group, with 4 GPUs on one node; each fine-tune is a run
+# pinned to one of them (run_finetune.sh GPU_SLOT ...). Select it with
+#   PROCESS_HOST_CONFIG=<this file> PROCESS_HOST_DIR=/mnt/data/nathan.reilly/proxy-model/process-host
+# so the CPU host (config.toml) and the agentic-scenes GPU host (gpu.toml) are left alone.
+
+[job]
+name = "proxy-host"
+partition = "rtxp6000"
+cpus = 32
+mem = "200G"
+time_limit = "16:00:00"
+handover_s = 900
+extra_args = ["--qos=rtx-intern", "--nodes=1", "--gres=gpu:4"]
+
+[host]
+poll_s = 30
+stop_grace_s = 180
+successor_lead_s = 7200

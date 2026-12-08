@@ -47,5 +47,9 @@ class Annotator(ABC):
     def provenance(self) -> dict:
         return self.identity()
 
+    def bind(self, root: Path) -> None:
+        """Called by the annotate stage with the prepared directory before annotate(); annotators
+        that read the embedding cache key it by this directory, as the reference formats do."""
+
     @abstractmethod
     def annotate(self, paths: list[Path]) -> list[dict]: ...

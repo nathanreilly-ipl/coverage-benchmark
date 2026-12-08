@@ -1,0 +1,329 @@
+{
+  "designs": {
+    "full": {
+      "mean_gap": 0.004712346941232681,
+      "mean_gap_far": 0.005703299306333065,
+      "mean_gap_near": -0.0003380857524462044,
+      "seed_sd_of_item_gap": 0.026927564293146133,
+      "share_items_gap_over_0.2": 0.013333333333333334
+    },
+    "no_diner": {
+      "mean_gap": 0.01824566349387169,
+      "mean_gap_far": 0.018380770459771156,
+      "mean_gap_near": 0.016160013154149055,
+      "seed_sd_of_item_gap": 0.028465144336223602,
+      "share_items_gap_over_0.2": 0.06444444444444444
+    },
+    "no_restaurant": {
+      "mean_gap": 0.1550350934267044,
+      "mean_gap_far": 0.1499626636505127,
+      "mean_gap_near": 0.1755513697862625,
+      "seed_sd_of_item_gap": 0.025932714343070984,
+      "share_items_gap_over_0.2": 0.20555555555555555
+    },
+    "no_retro": {
+      "mean_gap": 0.856676459312439,
+      "mean_gap_far": 0.7910864949226379,
+      "mean_gap_near": 1.059757113456726,
+      "seed_sd_of_item_gap": 0.021048925817012787,
+      "share_items_gap_over_0.2": 0.3522222222222222
+    },
+    "no_dim": {
+      "mean_gap": 1.1357123851776123,
+      "mean_gap_far": 1.1231986284255981,
+      "mean_gap_near": 1.2177634239196777,
+      "seed_sd_of_item_gap": 0.03905923292040825,
+      "share_items_gap_over_0.2": 0.3244444444444444
+    },
+    "pairs_only": {
+      "mean_gap": 0.2615281939506531,
+      "mean_gap_far": 0.2595643401145935,
+      "mean_gap_near": 0.3121010363101959,
+      "seed_sd_of_item_gap": 0.035692282021045685,
+      "share_items_gap_over_0.2": 0.41555555555555557
+    },
+    "random_half": {
+      "mean_gap": 0.21021677553653717,
+      "mean_gap_far": 0.2069942206144333,
+      "mean_gap_near": 0.25546568632125854,
+      "seed_sd_of_item_gap": 0.03319607675075531,
+      "share_items_gap_over_0.2": 0.3288888888888889
+    },
+    "living+restaurant": {
+      "mean_gap": 0.5872603058815002,
+      "mean_gap_far": 0.5864620208740234,
+      "mean_gap_near": 0.6075807213783264,
+      "seed_sd_of_item_gap": 0.01919129304587841,
+      "share_items_gap_over_0.2": 0.5588888888888889
+    },
+    "living+bathroom": {
+      "mean_gap": 0.5228350758552551,
+      "mean_gap_far": 0.5186205506324768,
+      "mean_gap_near": 0.5780636668205261,
+      "seed_sd_of_item_gap": 0.01933513581752777,
+      "share_items_gap_over_0.2": 0.5377777777777778
+    }
+  },
+  "scores": {
+    "appearance_knn": {
+      "pooled_spearman": 0.5798143590534315,
+      "pooled_auc_gap_over_0.2": 0.8777142055132655,
+      "within_design_spearman_mean": 0.5015020022261059,
+      "within_design_spearman_far_mean": 0.48854383976605736,
+      "within_design_spearman": {
+        "no_diner": 0.17175736430950328,
+        "no_restaurant": 0.4203681897549668,
+        "no_retro": 0.722744335580432,
+        "no_dim": 0.6995799089463898,
+        "pairs_only": 0.4300625720937104,
+        "random_half": 0.47647999565431565,
+        "living+restaurant": 0.5494668511936435,
+        "living+bathroom": 0.5415568002758853
+      },
+      "within_design_auc": {
+        "no_diner": 0.8193545744942256,
+        "no_restaurant": 0.86004158004158,
+        "no_retro": 0.9947676274680619,
+        "no_dim": 0.9945532173756308,
+        "pairs_only": 0.7231654500721822,
+        "random_half": 0.7613544836226955,
+        "living+restaurant": 0.8128558623072646,
+        "living+bathroom": 0.8052387952956135
+      }
+    },
+    "content_knn": {
+      "pooled_spearman": 0.2541844145867911,
+      "pooled_auc_gap_over_0.2": 0.6809397938478281,
+      "within_design_spearman_mean": 0.22300788538212607,
+      "within_design_spearman_far_mean": 0.21999916872325356,
+      "within_design_spearman": {
+        "no_diner": 0.045358837891569415,
+        "no_restaurant": 0.3463662712340797,
+        "no_retro": -0.036071838920261376,
+        "no_dim": -0.0009985691340359678,
+        "pairs_only": 0.04260688387681138,
+        "random_half": 0.13435386134221564,
+        "living+restaurant": 0.6317253066567573,
+        "living+bathroom": 0.6207223301098727
+      },
+      "within_design_auc": {
+        "no_diner": 0.5144975018429028,
+        "no_restaurant": 0.8648421848421848,
+        "no_retro": 0.4755128212065299,
+        "no_dim": 0.5182892483777938,
+        "pairs_only": 0.5286645249181595,
+        "random_half": 0.5845545462681224,
+        "living+restaurant": 0.8228062356340546,
+        "living+bathroom": 0.8305536792752701
+      }
+    },
+    "room_count": {
+      "pooled_spearman": 0.4907265951984366,
+      "pooled_auc_gap_over_0.2": 0.7829202968945069,
+      "within_design_spearman_mean": 0.3108858050374374,
+      "within_design_spearman_far_mean": 0.30637345908139435,
+      "within_design_spearman": {
+        "no_diner": 0.1749746969911238,
+        "no_restaurant": 0.4956445255868756,
+        "no_retro": -0.006577905263416143,
+        "no_dim": 0.09667777253873408,
+        "pairs_only": -0.003483803378894405,
+        "random_half": 0.19841323710602887,
+        "living+restaurant": 0.752887423621544,
+        "living+bathroom": 0.7785504930975031
+      },
+      "within_design_auc": {
+        "no_diner": 0.8397596035711361,
+        "no_restaurant": 0.9645662445662445,
+        "no_retro": 0.4980547694671854,
+        "no_dim": 0.4927676640230714,
+        "pairs_only": 0.48323031251906223,
+        "random_half": 0.5905198451763021,
+        "living+restaurant": 0.8738350751911703,
+        "living+bathroom": 0.8988447631913542
+      }
+    },
+    "min_single_facet": {
+      "pooled_spearman": 0.6257542703151573,
+      "pooled_auc_gap_over_0.2": 0.8684945010042546,
+      "within_design_spearman_mean": 0.4770190676967335,
+      "within_design_spearman_far_mean": 0.47249018825789474,
+      "within_design_spearman": {
+        "no_diner": 0.1749746969911238,
+        "no_restaurant": 0.4956445255868756,
+        "no_retro": 0.695562385694876,
+        "no_dim": 0.740057496753787,
+        "pairs_only": -0.003483803378894405,
+        "random_half": 0.19841323710602887,
+        "living+restaurant": 0.7472788752699178,
+        "living+bathroom": 0.7677051275501535
+      },
+      "within_design_auc": {
+        "no_diner": 0.8397596035711361,
+        "no_restaurant": 0.9645662445662445,
+        "no_retro": 0.991407437868958,
+        "no_dim": 0.9935365221701514,
+        "pairs_only": 0.48323031251906223,
+        "random_half": 0.5905198451763021,
+        "living+restaurant": 0.8822330500623463,
+        "living+bathroom": 0.899478007787667
+      }
+    },
+    "min_facet_pair": {
+      "pooled_spearman": 0.6885156299529984,
+      "pooled_auc_gap_over_0.2": 0.9116240926992969,
+      "within_design_spearman_mean": 0.5715615983336371,
+      "within_design_spearman_far_mean": 0.5657657948465382,
+      "within_design_spearman": {
+        "no_diner": 0.29634829569121546,
+        "no_restaurant": 0.5415471100617318,
+        "no_retro": 0.724474394311221,
+        "no_dim": 0.7440919512279586,
+        "pairs_only": 0.1765948223439903,
+        "random_half": 0.5655232493694561,
+        "living+restaurant": 0.7463665741267071,
+        "living+bathroom": 0.7775463895368162
+      },
+      "within_design_auc": {
+        "no_diner": 0.9410066344499959,
+        "no_restaurant": 0.9663239463239464,
+        "no_retro": 0.9907554204024652,
+        "no_dim": 0.9940068493150684,
+        "pairs_only": 0.5890638661271629,
+        "random_half": 0.8137249418292465,
+        "living+restaurant": 0.871536523929471,
+        "living+bathroom": 0.89875784726637
+      }
+    },
+    "cell_count": {
+      "pooled_spearman": 0.720125598820723,
+      "pooled_auc_gap_over_0.2": 0.9232880086179125,
+      "within_design_spearman_mean": 0.630300309818624,
+      "within_design_spearman_far_mean": 0.6167854992241918,
+      "within_design_spearman": {
+        "no_diner": 0.2555114614257043,
+        "no_restaurant": 0.5591679003870194,
+        "no_retro": 0.7091797737666719,
+        "no_dim": 0.7403272452854055,
+        "pairs_only": 0.6277985639112034,
+        "random_half": 0.6128367914173415,
+        "living+restaurant": 0.7595795769932512,
+        "living+bathroom": 0.778001165362394
+      },
+      "within_design_auc": {
+        "no_diner": 0.9312085346875256,
+        "no_restaurant": 0.9638556038556038,
+        "no_retro": 0.9919512366688129,
+        "no_dim": 0.9963753830209084,
+        "pairs_only": 0.7710065879099653,
+        "random_half": 0.8106793672811884,
+        "living+restaurant": 0.871536523929471,
+        "living+bathroom": 0.8987801970756516
+      }
+    },
+    "model_feature_knn": {
+      "pooled_spearman": 0.5847561851231532,
+      "pooled_auc_gap_over_0.2": 0.880660810901992,
+      "within_design_spearman_mean": 0.5042059356076216,
+      "within_design_spearman_far_mean": 0.4930125901390002,
+      "within_design_spearman": {
+        "no_diner": 0.157100984075289,
+        "no_restaurant": 0.4594449458168055,
+        "no_retro": 0.7269708264124228,
+        "no_dim": 0.6904160622420522,
+        "pairs_only": 0.4092263323781881,
+        "random_half": 0.44099483250390853,
+        "living+restaurant": 0.5722193731103372,
+        "living+bathroom": 0.5772741283219691
+      },
+      "within_design_auc": {
+        "no_diner": 0.8268695224834138,
+        "no_restaurant": 0.8937138537138538,
+        "no_retro": 0.996390907467629,
+        "no_dim": 0.9934661139149243,
+        "pairs_only": 0.7082054045261381,
+        "random_half": 0.7345511902631108,
+        "living+restaurant": 0.8306533594403354,
+        "living+bathroom": 0.8240921010807374
+      }
+    },
+    "gradient_knn": {
+      "pooled_spearman": 0.638943122414855,
+      "pooled_auc_gap_over_0.2": 0.875737264586365,
+      "within_design_spearman_mean": 0.5883620693712832,
+      "within_design_spearman_far_mean": 0.5760364848187056,
+      "within_design_spearman": {
+        "no_diner": 0.23132068064281563,
+        "no_restaurant": 0.6800918684261751,
+        "no_retro": 0.7888078659718833,
+        "no_dim": 0.6747516313806149,
+        "pairs_only": 0.32423067188971844,
+        "random_half": 0.44274192931102385,
+        "living+restaurant": 0.7579748123145831,
+        "living+bathroom": 0.8069770950334507
+      },
+      "within_design_auc": {
+        "no_diner": 0.8273404865263331,
+        "no_restaurant": 0.9232583632583634,
+        "no_retro": 0.988242041869802,
+        "no_dim": 0.9474698089401586,
+        "pairs_only": 0.6551564628616742,
+        "random_half": 0.7120100232683014,
+        "living+restaurant": 0.8927743363496602,
+        "living+bathroom": 0.921308804831532
+      }
+    }
+  },
+  "set_level_spearman": {
+    "appearance_knn": 0.8666666666666667,
+    "content_knn": 0.21859294274458405,
+    "room_count": 0.06666666666666667,
+    "min_single_facet": 0.6833333333333333,
+    "min_facet_pair": 0.6833333333333333,
+    "cell_count": 0.5666666666666667,
+    "model_feature_knn": 0.9833333333333333,
+    "gradient_knn": 0.6333333333333333
+  },
+  "diner": {
+    "full": {
+      "diner_gap": 0.027886807918548584,
+      "diner_gap_far": 0.029750360175967216,
+      "other_gap": 0.002908347174525261
+    },
+    "no_diner": {
+      "diner_gap": 0.47891566157341003,
+      "diner_gap_far": 0.48774024844169617,
+      "other_gap": -0.017614876851439476
+    },
+    "living+restaurant": {
+      "diner_gap": 0.4278632402420044,
+      "diner_gap_far": 0.41486701369285583,
+      "other_gap": 0.5996684432029724
+    },
+    "living+bathroom": {
+      "diner_gap": 0.7913790941238403,
+      "diner_gap_far": 0.7896490693092346,
+      "other_gap": 0.5019304752349854
+    },
+    "no_restaurant": {
+      "diner_gap": 0.8231818079948425,
+      "diner_gap_far": 0.8365955948829651,
+      "other_gap": 0.10302365571260452
+    },
+    "no_retro": {
+      "diner_gap": 2.558933973312378,
+      "diner_gap_far": 2.36452579498291,
+      "other_gap": 0.7241653800010681
+    }
+  },
+  "settings": {
+    "n_syn": 3000,
+    "n_ref": 900,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "steps": 5000
+  }
+}

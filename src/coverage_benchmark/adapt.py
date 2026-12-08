@@ -19,8 +19,9 @@ The pool (adapt.pool) is a prepared directory the reference format reads, disjoi
 reference: directions are fitted against it, never against the images being measured. Fitting
 uses at most pool_per_category pool rows per category (a seeded sample).
 
-Cross-fitting (adapt.folds): the synthetic rows are split into folds by category, and each fold is
-moved by directions fitted without it, so no synthetic row is matched to the pool by its own
+Cross-fitting (adapt.folds): the synthetic rows are split into folds by category (rows sharing a
+group, such as one scene's renders, in the same fold), and each fold is moved by directions fitted
+without it, so no synthetic row is matched to the pool by its own
 noise; the reference rows and the random floor are moved by the directions fitted on every
 synthetic row. The check reports, per category with an offset, the gap between the held-out
 synthetic rows' average and the pool rows' average (over the pool rows' spread), before and after,
@@ -116,13 +117,20 @@ def fit(S, cs, P, cp, cats: list[str], a: dict) -> tuple[np.ndarray, dict]:
     return D, {"offsets": used, "stripped": added}
 
 
-def fold_ids(cats: np.ndarray, k: int, seed: int) -> np.ndarray:
-    """A fold per row, dealt in turn within each category after a seeded shuffle."""
+def fold_ids(cats: np.ndarray, k: int, seed: int, groups: list[str] | None = None) -> np.ndarray:
+    """A fold per row, dealt in turn within each category after a seeded shuffle; with `groups`
+    (one per row, each within one category), whole groups are dealt, so a scene's renders share a fold."""
     rng = np.random.default_rng(seed)
     out = np.zeros(len(cats), dtype=int)
+    g = None if groups is None else np.asarray(groups, dtype=object)
     for c in sorted(set(cats.tolist()), key=str):
-        rows = rng.permutation(np.flatnonzero(cats == c))
-        out[rows] = np.arange(len(rows)) % k
+        if g is None:
+            rows = rng.permutation(np.flatnonzero(cats == c))
+            out[rows] = np.arange(len(rows)) % k
+        else:
+            units = list(dict.fromkeys(g[cats == c].tolist()))
+            for n, u in enumerate(rng.permutation(len(units))):
+                out[(cats == c) & (g == units[u])] = n % k
     return out
 
 
@@ -145,7 +153,7 @@ class Adapted:
 
 def _replace(e: EmbeddingSet, X: np.ndarray, transform: dict) -> EmbeddingSet:
     return EmbeddingSet(X.astype(np.float32), e.ids, e.labels, {**e.provenance, "adaptation": transform},
-                        e.sources, e.categories)
+                        e.sources, e.categories, e.groups)
 
 
 def _pool(pool: RFormat, ref: EmbeddingSet, table, kept_for: Callable, a: dict, log: Callable):
@@ -210,7 +218,7 @@ def build(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, a: dict, make_pool: 
         D_all, fit_all = fit(S, cs, P, cp, kept, a)
         folds = []
         if a["folds"] >= 2 and len(S) >= a["folds"]:
-            which = fold_ids(cs, a["folds"], a["seed"])
+            which = fold_ids(cs, a["folds"], a["seed"], syn.groups)
             S_out = np.empty_like(S)
             check = {c: {"n": 0, "gap": 0.0, "sampling": 0.0} for c in fit_all["offsets"]}
             for f in range(a["folds"]):

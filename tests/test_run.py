@@ -44,7 +44,7 @@ def test_compare_end_to_end(render_tree, tmp_path, fake_embedder):
     assert report["outputs"]["previews"] == list(PREVIEWS)
     rows = list(csv.DictReader(open(out / "reference_coverage.csv")))
     assert len(rows) == 40 and set(rows[0]) == {"id", "label", "category", "radius", "nearest_synthetic", "distance", "margin", "covered",
-                                           "floor_distance", "floor_covered"}
+                                           "floor_distance", "floor_covered", "closer", "chance"}
     assert all((float(r["margin"]) < 1) == (r["covered"] == "1") for r in rows)
     pairs = list(csv.DictReader(open(out / "closest_pairs.csv")))
     assert len(pairs) == 16                                # every synthetic item used once at most
@@ -69,7 +69,8 @@ def test_previews_redraw_from_run_outputs(render_tree, tmp_path):
                  ["preview.colour.margin_range=[0.5, 2]", "preview.projection.style=density"],
                  ["preview.projection.max_reference_points=20", "preview.sheet.mode=pairs", "preview.sheet.n_pairs=3"],
                  ["preview.projection.pca.fit_on=reference", "preview.projection.pca.components=[1, 3]",
-                  "preview.sheet.coverage.areas=2", "preview.sheet.coverage.examples=3"]):
+                  "preview.sheet.coverage.areas=2", "preview.sheet.coverage.examples=3"],
+                 ["preview.sheet.coverage.covered_areas=3", "preview.sheet.coverage.covered_examples=3"]):
         cfg = config.load(sets=["preview.projection.method=pca", *sets])["preview"]
         sheet = "comparison_sheet.jpg" if "preview.sheet.mode=pairs" in sets else "coverage_sheet.jpg"
         want = [sheet if n == "coverage_sheet.jpg" else n for n in PREVIEWS]
@@ -121,6 +122,13 @@ def test_coverage_sheet_groups_the_uncovered_and_pairs_the_covered():
     margin = np.full(len(X), 2.0)
     margin[[0, 1, 12]] = [0.5, 0.2, 0.9]
     assert covered_pairs(covered, nearest, margin, 8) == [(1, 5), (12, 7)], "lowest margin first, each synthetic row once"
+    from coverage_benchmark.preview.coverage_sheet import covered_areas
+    nearest[13] = 7
+    covered[[13, 2]] = True
+    cov = covered_areas(X, covered, nearest, 2, 1, seed=0)
+    assert [sorted(a["rows"].tolist()) for a in cov] == [[0, 1, 2], [12, 13]], "covered rows only, largest first"
+    assert cov[0]["renders"] == [(5, 2), (7, 1)] and cov[0]["synthetic"] == [5], "the most used nearest synthetic row first"
+    assert cov[1]["renders"] == [(7, 2)]
 
 
 def test_umap_projection(render_tree, tmp_path):

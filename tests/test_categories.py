@@ -13,7 +13,9 @@ from coverage_benchmark.run import compare
 
 def test_repository_table_loads_and_maps_both_sources():
     t = categories.load(config.resolve_path(config.load()["run"]["categories"]))
-    assert {"agentic-renders", "places365"} <= set(t.maps)
+    assert {"agentic-renders", "places365", "scene-corpus"} <= set(t.maps)
+    assert t.map("scene-corpus", ["bedroom", "dining-room", "home-office", "living-room", "game-room"]) == \
+        ["bedroom", "dining_room", "office", "living_room", "n/a"]
     assert t.map("agentic-renders", ["craft_room", "Home-Office", "guest room", "balcony"]) == ["studio", "office", "bedroom", "n/a"]
     assert t.map("places365", ["library/indoor", "childs_room", "airport_terminal"]) == ["library", "bedroom", "n/a"]
     assert t.map("no-such-source", ["bedroom"]) == ["n/a"]
@@ -79,3 +81,20 @@ def test_run_reports_categories_and_draws_the_panels(render_tree, tmp_path):
     off = config.load(sets=["run.metrics.k=3", "run.metrics.repeats=2", "run.categories=null", "run.outputs.previews=false",
                             "run.adapt.pool=null"])
     assert "categories" not in compare(render_tree, tmp_path / "ref", tmp_path / "out2", off, log=lambda *_: None)
+
+
+def test_coverage_sheet_gives_each_focus_category_a_section(render_tree, tmp_path):
+    from PIL import Image
+
+    from coverage_benchmark.preview.coverage_sheet import coverage_sheet
+    src = tmp_path / "ref_renders"
+    for i in range(36):
+        write_render(src / f"house_{i}", "room_0", room_type=("bedroom", "kitchen", "office")[i % 3], seed=3000 + i)
+    adapt(AgenticRendersAdapter(src), tmp_path / "ref")
+    cfg = config.load(sets=["run.metrics.k=3", "run.metrics.repeats=2", "run.outputs.previews=false", "run.adapt.pool=null"])
+    compare(render_tree, tmp_path / "ref", tmp_path / "out", cfg, log=lambda *_: None)
+    out = RunOutputs.load(tmp_path / "out")
+    plain = config.load(sets=["preview.projection.method=pca"])["preview"]
+    focus = config.load(sets=["preview.projection.method=pca", "preview.sheet.coverage.focus=[office, attic]"])["preview"]
+    a, b = coverage_sheet(out, plain, tmp_path / "a.jpg"), coverage_sheet(out, focus, tmp_path / "b.jpg")
+    assert Image.open(b).size[1] > Image.open(a).size[1], "office has reference images but no synthetic ones; attic none"

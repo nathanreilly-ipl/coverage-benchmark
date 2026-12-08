@@ -1,0 +1,578 @@
+{
+ "nw_00": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 1.5,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1437,
+   "living_room": 1825,
+   "dining_room": 1833,
+   "home_office": 1278,
+   "kitchen": 1715,
+   "bathroom": 1185,
+   "recreation_room": 1634,
+   "lobby": 1434,
+   "office": 1220,
+   "conference_room": 1439
+  },
+  "between_room_types": 0.1,
+  "neighbours_kept_together": 0.349
+ },
+ "nw_01": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 1.5,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1329,
+   "living_room": 1723,
+   "dining_room": 1420,
+   "home_office": 1738,
+   "kitchen": 1237,
+   "bathroom": 1485,
+   "recreation_room": 1565,
+   "lobby": 1596,
+   "office": 1668,
+   "conference_room": 1239
+  },
+  "between_room_types": 0.06,
+  "neighbours_kept_together": 0.327
+ },
+ "nw_02": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 1.5,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1424,
+   "living_room": 1540,
+   "dining_room": 1488,
+   "home_office": 1584,
+   "kitchen": 1812,
+   "bathroom": 1467,
+   "recreation_room": 1462,
+   "lobby": 1216,
+   "office": 1497,
+   "conference_room": 1510
+  },
+  "between_room_types": 0.028,
+  "neighbours_kept_together": 0.363
+ },
+ "nw_03": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 4.0,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1350,
+   "living_room": 1615,
+   "dining_room": 1839,
+   "home_office": 1495,
+   "kitchen": 1844,
+   "bathroom": 739,
+   "recreation_room": 1481,
+   "lobby": 1624,
+   "office": 1448,
+   "conference_room": 1565
+  },
+  "between_room_types": 0.067,
+  "neighbours_kept_together": 0.602
+ },
+ "nw_04": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 4.0,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1043,
+   "living_room": 1550,
+   "dining_room": 1610,
+   "home_office": 1677,
+   "kitchen": 1728,
+   "bathroom": 1266,
+   "recreation_room": 1588,
+   "lobby": 1493,
+   "office": 1659,
+   "conference_room": 1386
+  },
+  "between_room_types": 0.049,
+  "neighbours_kept_together": 0.573
+ },
+ "nw_05": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 8,
+   "beta": 4.0,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1549,
+   "living_room": 1299,
+   "dining_room": 1641,
+   "home_office": 1814,
+   "kitchen": 1709,
+   "bathroom": 1239,
+   "recreation_room": 1568,
+   "lobby": 1055,
+   "office": 1734,
+   "conference_room": 1392
+  },
+  "between_room_types": 0.073,
+  "neighbours_kept_together": 0.596
+ },
+ "nw_06": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 1.5,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1553,
+   "living_room": 950,
+   "dining_room": 1761,
+   "home_office": 1560,
+   "kitchen": 1439,
+   "bathroom": 1483,
+   "recreation_room": 1655,
+   "lobby": 1527,
+   "office": 1623,
+   "conference_room": 1449
+  },
+  "between_room_types": 0.076,
+  "neighbours_kept_together": 0.366
+ },
+ "nw_07": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 1.5,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1397,
+   "living_room": 1567,
+   "dining_room": 1235,
+   "home_office": 1543,
+   "kitchen": 2006,
+   "bathroom": 1456,
+   "recreation_room": 1116,
+   "lobby": 1676,
+   "office": 1665,
+   "conference_room": 1339
+  },
+  "between_room_types": 0.089,
+  "neighbours_kept_together": 0.376
+ },
+ "nw_08": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 1.5,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1407,
+   "living_room": 1901,
+   "dining_room": 1504,
+   "home_office": 1229,
+   "kitchen": 1501,
+   "bathroom": 1526,
+   "recreation_room": 1882,
+   "lobby": 1859,
+   "office": 1273,
+   "conference_room": 918
+  },
+  "between_room_types": 0.156,
+  "neighbours_kept_together": 0.36
+ },
+ "nw_09": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 4.0,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1376,
+   "living_room": 1621,
+   "dining_room": 1435,
+   "home_office": 1362,
+   "kitchen": 1779,
+   "bathroom": 817,
+   "recreation_room": 1402,
+   "lobby": 1687,
+   "office": 1487,
+   "conference_room": 2034
+  },
+  "between_room_types": 0.09,
+  "neighbours_kept_together": 0.611
+ },
+ "nw_10": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 4.0,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1913,
+   "living_room": 831,
+   "dining_room": 942,
+   "home_office": 1511,
+   "kitchen": 2038,
+   "bathroom": 1392,
+   "recreation_room": 1513,
+   "lobby": 1633,
+   "office": 1580,
+   "conference_room": 1647
+  },
+  "between_room_types": 0.167,
+  "neighbours_kept_together": 0.636
+ },
+ "nw_11": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 20,
+   "beta": 4.0,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1511,
+   "living_room": 1834,
+   "dining_room": 1665,
+   "home_office": 1642,
+   "kitchen": 1756,
+   "bathroom": 960,
+   "recreation_room": 1401,
+   "lobby": 1681,
+   "office": 1397,
+   "conference_room": 1153
+  },
+  "between_room_types": 0.067,
+  "neighbours_kept_together": 0.615
+ },
+ "nw_12": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 1.5,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 839,
+   "living_room": 1734,
+   "dining_room": 1829,
+   "home_office": 1755,
+   "kitchen": 1228,
+   "bathroom": 1264,
+   "recreation_room": 1725,
+   "lobby": 1180,
+   "office": 1709,
+   "conference_room": 1737
+  },
+  "between_room_types": 0.134,
+  "neighbours_kept_together": 0.315
+ },
+ "nw_13": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 1.5,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 643,
+   "living_room": 1739,
+   "dining_room": 1780,
+   "home_office": 1843,
+   "kitchen": 815,
+   "bathroom": 1526,
+   "recreation_room": 1645,
+   "lobby": 1496,
+   "office": 1845,
+   "conference_room": 1668
+  },
+  "between_room_types": 0.282,
+  "neighbours_kept_together": 0.388
+ },
+ "nw_14": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 1.5,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1993,
+   "living_room": 1398,
+   "dining_room": 973,
+   "home_office": 1287,
+   "kitchen": 2047,
+   "bathroom": 1735,
+   "recreation_room": 923,
+   "lobby": 1468,
+   "office": 1462,
+   "conference_room": 1714
+  },
+  "between_room_types": 0.27,
+  "neighbours_kept_together": 0.378
+ },
+ "nw_15": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 4.0,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1749,
+   "living_room": 2024,
+   "dining_room": 1888,
+   "home_office": 1771,
+   "kitchen": 296,
+   "bathroom": 1925,
+   "recreation_room": 1011,
+   "lobby": 2048,
+   "office": 1479,
+   "conference_room": 809
+  },
+  "between_room_types": 0.29,
+  "neighbours_kept_together": 0.729
+ },
+ "nw_16": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 4.0,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 2068,
+   "living_room": 1181,
+   "dining_room": 1420,
+   "home_office": 1787,
+   "kitchen": 1697,
+   "bathroom": 61,
+   "recreation_room": 1644,
+   "lobby": 1454,
+   "office": 1885,
+   "conference_room": 1803
+  },
+  "between_room_types": 0.553,
+  "neighbours_kept_together": 0.568
+ },
+ "nw_17": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 50,
+   "beta": 4.0,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1810,
+   "living_room": 2016,
+   "dining_room": 1889,
+   "home_office": 1620,
+   "kitchen": 1299,
+   "bathroom": 2044,
+   "recreation_room": 967,
+   "lobby": 833,
+   "office": 1552,
+   "conference_room": 970
+  },
+  "between_room_types": 0.186,
+  "neighbours_kept_together": 0.627
+ },
+ "nw_18": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 1.5,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 853,
+   "living_room": 1726,
+   "dining_room": 1458,
+   "home_office": 2073,
+   "kitchen": 919,
+   "bathroom": 1820,
+   "recreation_room": 1456,
+   "lobby": 1812,
+   "office": 2006,
+   "conference_room": 877
+  },
+  "between_room_types": 0.403,
+  "neighbours_kept_together": 0.347
+ },
+ "nw_19": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 1.5,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 2109,
+   "living_room": 1607,
+   "dining_room": 1314,
+   "home_office": 2070,
+   "kitchen": 1713,
+   "bathroom": 1005,
+   "recreation_room": 1194,
+   "lobby": 1417,
+   "office": 1983,
+   "conference_room": 588
+  },
+  "between_room_types": 0.597,
+  "neighbours_kept_together": 0.371
+ },
+ "nw_20": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 1.5,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 444,
+   "living_room": 1732,
+   "dining_room": 1796,
+   "home_office": 1614,
+   "kitchen": 1168,
+   "bathroom": 2123,
+   "recreation_room": 887,
+   "lobby": 1778,
+   "office": 1642,
+   "conference_room": 1816
+  },
+  "between_room_types": 0.721,
+  "neighbours_kept_together": 0.372
+ },
+ "nw_21": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 4.0,
+   "draw": 0,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1964,
+   "living_room": 2036,
+   "dining_room": 2069,
+   "home_office": 411,
+   "kitchen": 2111,
+   "bathroom": 1979,
+   "recreation_room": 603,
+   "lobby": 2031,
+   "office": 526,
+   "conference_room": 1270
+  },
+  "between_room_types": 0.464,
+  "neighbours_kept_together": 0.721
+ },
+ "nw_22": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 4.0,
+   "draw": 1,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 2072,
+   "living_room": 2000,
+   "dining_room": 1383,
+   "home_office": 842,
+   "kitchen": 848,
+   "bathroom": 2127,
+   "recreation_room": 1991,
+   "lobby": 2080,
+   "office": 810,
+   "conference_room": 847
+  },
+  "between_room_types": 0.707,
+  "neighbours_kept_together": 0.506
+ },
+ "nw_23": {
+  "leave_out": [],
+  "seed": 0,
+  "noise": {
+   "steps": 150,
+   "beta": 4.0,
+   "draw": 2,
+   "sigma": 0.0935
+  },
+  "per_category": {
+   "bedroom": 1408,
+   "living_room": 2014,
+   "dining_room": 2060,
+   "home_office": 504,
+   "kitchen": 2107,
+   "bathroom": 1003,
+   "recreation_room": 2022,
+   "lobby": 1775,
+   "office": 536,
+   "conference_room": 1571
+  },
+  "between_room_types": 0.576,
+  "neighbours_kept_together": 0.613
+ }
+}

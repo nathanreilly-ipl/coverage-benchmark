@@ -8,6 +8,16 @@ chunk x n rather than n x n.
 Coverage depends on the ratio of sample sizes, so `matched` reports it on repeated reference
 subsamples of a fixed size, next to the ceiling: what a held-out reference sample of the
 synthetic set's size scores against the same subsamples.
+
+`decide` makes the decision for every photo of the whole reference. Rule "full" takes the radius
+at the k-th nearest other photo of the whole reference, so the radii shrink as the reference grows.
+Rule "matched" makes the decision a matched subsample makes: a photo whose nearest synthetic point
+is nearer than `closer` other reference photos is covered in a subsample of m when fewer than k
+of those are drawn into it (a hypergeometric probability, `chance_covered`). The mean of that
+chance over the reference is the expected matched coverage, and a photo counts as covered when
+the chance is at least one half, which is a radius at the k'-th nearest photo of the whole
+reference, k' about (k - 1/3)(n - 1)/(m - 1) (`matched_k`): the same share of the reference as
+k is of m.
 """
 
 from __future__ import annotations
@@ -34,6 +44,81 @@ def kth_neighbour_distance(X: np.ndarray, dist: Distance, k: int, chunk: int = C
         D[rows, s + rows] = np.inf                       # a point is not its own neighbour
         out[s:s + len(D)] = np.partition(D, k - 1, axis=1)[:, k - 1]
     return out
+
+
+DECISIONS = ("matched", "full")
+
+
+def chance_covered(closer: np.ndarray, k: int, n_ref: int, m: int) -> np.ndarray:
+    """The probability that a random subsample of m of n_ref reference photos, holding a photo,
+    counts it covered, when `closer` other reference photos are nearer to it than its nearest
+    synthetic point: fewer than k of them are among the m - 1 others drawn."""
+    closer = np.asarray(closer)
+    if m >= n_ref:
+        return (closer < k).astype(np.float64)
+    from scipy.stats import hypergeom
+    return hypergeom.cdf(k - 1, n_ref - 1, closer, m - 1)
+
+
+def matched_k(k: int, n_ref: int, m: int) -> int:
+    """The neighbour count whose radius, on the whole reference of n_ref photos, covers exactly
+    the photos a matched subsample of m covers at even odds (chance_covered >= 1/2); k when m >=
+    n_ref. At most n_ref - 1."""
+    if m >= n_ref:
+        return k
+    p = chance_covered(np.arange(n_ref), k, n_ref, m)        # falls with `closer`; 1 below k
+    return min(int(np.flatnonzero(p >= 0.5)[-1]) + 1, n_ref - 1)
+
+
+@dataclass
+class Decision:
+    """Per reference photo, in reference order: covered when its nearest synthetic point is nearer
+    than its radius, the distance to its k-th nearest other reference photo."""
+    rule: str
+    k: int                            # neighbours of the radius used (k' under rule "matched")
+    ref_sample: int | None            # rule "matched": the subsample size whose decision it makes
+    radius: np.ndarray
+    nearest: np.ndarray               # index of the nearest synthetic point
+    nearest_distance: np.ndarray
+    covered: np.ndarray               # bool
+    closer: np.ndarray                # other reference photos nearer than the nearest synthetic point
+    chance: np.ndarray | None         # rule "matched": the chance a matched subsample counts it covered
+
+    def summary(self) -> dict:
+        return {"rule": self.rule, "k": self.k, "ref_sample": self.ref_sample, "n_ref": len(self.covered),
+                "coverage": float(self.covered.mean()),
+                "chance": float(self.chance.mean()) if self.chance is not None else None}
+
+
+def decide(ref: np.ndarray, syn: np.ndarray, dist: Distance, k: int = 5, rule: str = "matched",
+           ref_sample: int | None = None, chunk: int = CHUNK) -> Decision:
+    """Every reference photo's decision under `rule` (DECISIONS); "matched" uses subsamples of
+    `ref_sample` photos (default: the synthetic set's size), as `matched` does."""
+    if rule not in DECISIONS:
+        raise ValueError(f"decision rule {rule!r}: one of {', '.join(DECISIONS)}")
+    n = len(ref)
+    m = min(ref_sample or len(syn), n)
+    kk = matched_k(k, n, m) if rule == "matched" else k
+    if n <= kk:
+        raise ValueError(f"need more than k={kk} points, got {n}")
+    nearest = np.empty(n, dtype=np.int64)
+    nearest_d = np.empty(n)
+    for s in range(0, n, chunk):
+        D = np.asarray(dist(ref[s:s + chunk], syn))
+        j = D.argmin(axis=1)
+        nearest[s:s + len(D)] = j
+        nearest_d[s:s + len(D)] = D[np.arange(len(D)), j]
+    radius = np.empty(n)
+    closer = np.empty(n, dtype=np.int64)
+    for s in range(0, n, chunk):
+        D = np.array(dist(ref[s:s + chunk], ref), dtype=np.float64)
+        rows = np.arange(len(D))
+        D[rows, s + rows] = np.inf                       # a point is not its own neighbour
+        radius[s:s + len(D)] = np.partition(D, kk - 1, axis=1)[:, kk - 1]
+        closer[s:s + len(D)] = (D <= nearest_d[s:s + len(D), None]).sum(axis=1)
+    return Decision(rule=rule, k=kk, ref_sample=m if rule == "matched" else None, radius=radius,
+                    nearest=nearest, nearest_distance=nearest_d, covered=nearest_d < radius, closer=closer,
+                    chance=chance_covered(closer, k, n, m) if rule == "matched" else None)
 
 
 @dataclass

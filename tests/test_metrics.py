@@ -69,6 +69,31 @@ def test_nearest_synthetic_point_per_reference_point():
     np.testing.assert_allclose(res.ref_nearest_distance[[0, 4]], [0.1, 0.1])
 
 
+def test_matched_decision_is_a_draw_of_its_size_per_photo():
+    rng = np.random.default_rng(7)
+    ref, syn = rng.normal(size=(900, 4)), rng.normal(size=(60, 4)) * 0.8
+    d = knn.decide(ref, syn, euclid, k=5, rule="matched")
+    assert d.ref_sample == 60 and d.k == knn.matched_k(5, 900, 60)
+    assert d.k == pytest.approx((5 - 1 / 3) * 899 / 59, rel=0.05)      # the same share of the reference as 5 of 60
+    assert (d.covered == (d.closer < d.k)).all() and (d.covered == (d.chance >= 0.5)).all()
+    draws = [knn.prdc(ref[rng.permutation(900)[:60]], syn, euclid, k=5).coverage for _ in range(300)]
+    assert d.chance.mean() == pytest.approx(np.mean(draws), abs=3 * np.std(draws) / np.sqrt(300) + 0.005)
+    f = knn.decide(ref, syn, euclid, k=5, rule="full")                  # k on the whole reference: stricter
+    assert f.k == 5 and f.chance is None and f.covered.mean() < d.covered.mean()
+    np.testing.assert_array_equal(f.covered, knn.prdc(ref, syn, euclid, k=5).ref_covered)
+
+
+def test_matched_decision_at_matched_size_is_the_full_decision():
+    rng = np.random.default_rng(8)
+    ref, syn = rng.normal(size=(50, 3)), rng.normal(size=(80, 3))
+    assert knn.matched_k(4, 50, 50) == 4
+    a, b = knn.decide(ref, syn, euclid, 4, "matched"), knn.decide(ref, syn, euclid, 4, "full")
+    np.testing.assert_array_equal(a.covered, b.covered)
+    np.testing.assert_allclose(a.radius, b.radius)
+    with pytest.raises(ValueError):
+        knn.decide(ref, syn, euclid, 4, "nearest")
+
+
 def test_matched_draws_reference_subsamples_and_ceiling():
     rng = np.random.default_rng(4)
     ref, syn = rng.normal(size=(600, 6)), rng.normal(size=(200, 6))

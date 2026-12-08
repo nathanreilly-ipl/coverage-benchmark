@@ -2,6 +2,7 @@
 
     coverage-bench run SYNTH_DIR REF_DIR -o OUT [--sformat auto] [--rformat auto] [--sopt K=V] [--ropt K=V]
     coverage-bench preview RUN_DIR
+    coverage-bench ablate RUN_DIR [--category C ...] [--controls N]
     coverage-bench formats
     coverage-bench prepare <adapter> --src RAW --out DIR [adapter options]
     coverage-bench annotate DIR <annotator> [--all] [--force] [--opt K=V]
@@ -57,7 +58,14 @@ def cmd_run(a) -> int:
     cfg = _config(a, sets)
     cfg["run"]["formats"]["sopt"].update(_kv(a.sopt, "--sopt"))     # kept as strings, never parsed as YAML
     cfg["run"]["formats"]["ropt"].update(_kv(a.ropt, "--ropt"))
-    report = compare(a.synth_dir, a.ref_dir, a.out_dir, cfg, log=_log)
+    ref_dir = a.ref_dir
+    if ref_dir is None:
+        if not cfg["run"]["reference"]:
+            raise SystemExit("coverage-bench run: no REF_DIR given and run.reference is null")
+        from .config import resolve_path
+        ref_dir = resolve_path(cfg["run"]["reference"])
+        _log(f"reference: {ref_dir} (run.reference)")
+    report = compare(a.synth_dir, ref_dir, a.out_dir, cfg, log=_log)
     print(summary(report))
     print(f"-> {a.out_dir / 'report.json'}" + "".join(f", {a.out_dir / p}" for p in report["outputs"].get("previews", [])))
     return 0
@@ -73,6 +81,15 @@ def cmd_preview(a) -> int:
         written += make_all(secondary, cfg["preview"], log=_log, which=cfg["run"]["outputs"]["unadapted"]["previews"])
     for p in written:
         print(f"-> {p}")
+    return 0
+
+
+def cmd_ablate(a) -> int:
+    from .ablate import ABLATION_DIR, ablate, summary_text
+    s = ablate(a.run_dir, a.config, a.set, a.category or None, a.controls, log=_log)
+    print(summary_text(s))
+    out = a.run_dir / ABLATION_DIR
+    print(f"-> {out / 'summary.json'}, {out / s['figure']}, " + ", ".join(str(out / v['dir']) for v in s["ablations"].values()))
     return 0
 
 
@@ -169,7 +186,7 @@ def parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("run", help="compare a synthetic dataset with a reference dataset")
     p.add_argument("synth_dir", type=Path)
-    p.add_argument("ref_dir", type=Path)
+    p.add_argument("ref_dir", type=Path, nargs="?", help="the reference directory (default: run.reference)")
     p.add_argument("-o", "--out-dir", type=Path, required=True)
     p.add_argument("--sformat", help="synthetic format name, or auto (run.formats.sformat)")
     p.add_argument("--rformat", help="reference format name, or auto (run.formats.rformat)")
@@ -189,6 +206,17 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("run_dir", type=Path)
     _config_args(p)
     p.set_defaults(fn=cmd_preview)
+
+    p = sub.add_parser("ablate", help="measure a finished run again without each shared category's synthetic rows",
+                       description="Writes RUN_DIR/ablation/: one run directory per category, summary.json, "
+                                   "ablation.png. Settings are the run's own; --config and --set override them.")
+    p.add_argument("run_dir", type=Path)
+    p.add_argument("--category", action="append", default=[], metavar="C",
+                   help="ablate this shared category (repeatable; default: every synthetic category)")
+    p.add_argument("--controls", type=int, default=20,
+                   help="random removals of as many synthetic rows per category, the control (default 20; 0: none)")
+    _config_args(p)
+    p.set_defaults(fn=cmd_ablate)
 
     p = sub.add_parser("formats", help="list formats, conversions, adapters, annotators and embedders")
     p.set_defaults(fn=cmd_formats)

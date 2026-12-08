@@ -2,6 +2,9 @@
 # Layered over the code defaults (src/coverage_benchmark/config.py); a --config file and
 # --set run.KEY.PATH=VALUE override it. Unknown keys are errors.
 
+reference: data/places365_val_indoor   # the reference directory when `coverage-bench run` is given only
+                          # the synthetic one: every indoor Places365 validation image (4,604 room views);
+                          # relative to the repo; null = REF_DIR is required
 formats:
   sformat: auto           # synthetic format name, or auto (first format whose validate() passes)
   rformat: auto           # reference format name, or auto
@@ -16,6 +19,8 @@ categories: config/categories.yaml   # shared room categories both sets' labels 
 adapt:
   pool: data/places365_train_indoor   # prepared directory the reference format reads, disjoint from the
                           # reference: what offsets and stripping are fitted against; null = neither
+  pool_where: null        # the pool's row filter (the reference's `where` never applies to it), e.g.
+                          # "room_view.score > 0.5; room_view.animal < 0.5"; null = its kept rows
   centre: auto            # subtract the reference mean, then rescale to unit length: auto = the
                           # reference format's choice (CLIP, SigLIP 2: yes; DINOv2: no) | true | false
   offsets: true           # one offset per shared category with enough rows on both sides
@@ -26,6 +31,9 @@ adapt:
   pool_per_category: 2000 # pool rows per category fitted on (a seeded sample); null = all
   folds: 2                # cross-fitting: each synthetic row is moved by directions fitted without it; 1 = none
   seed: 0                 # fold and pool sampling seed
+  learned: null           # directions to remove after all of the above, from both sets and the floors:
+                          # a round's directions.npz from coverage-iterate (round_NN/directions.npz holds
+                          # every direction learned before round NN); null = none
 
 metrics:
   k: 5                    # neighbours for the k-NN radii (-k)
@@ -37,6 +45,11 @@ metrics:
                           # contentless set scores), overall and per category
   mean_floor: true        # also score as many near-copies of the reference mean: high only when the space
                           # has a hub every image sits near (uncentred CLIP, SigLIP 2)
+  decision: matched       # each reference photo's covered/uncovered (reference_coverage.csv, the sheets, the
+                          # decision plot, coverage-eval): matched = the decision a subsample of ref_sample makes,
+                          # at even odds (radius at the k'-th nearest photo, k' ~ k x n_ref / ref_sample, the same
+                          # share of the reference at any size); full = radius at the k-th nearest photo of the
+                          # whole reference (stricter the larger the reference; runs before this setting)
 
 outputs:
   closest_pairs: 100      # closest synthetic/reference pairs saved to closest_pairs.csv (the sheet shows the first ones)

@@ -16,7 +16,17 @@ def _person(**opts):
     return PersonAnnotator(**opts)
 
 
-ANNOTATORS: dict[str, Callable] = {"person": _person}
+def _room_view(**opts):
+    from .annotators.room_view import RoomViewAnnotator
+    return RoomViewAnnotator(**opts)
+
+
+def _holdout(**opts):
+    from .annotators.holdout import HoldoutAnnotator
+    return HoldoutAnnotator(**opts)
+
+
+ANNOTATORS: dict[str, Callable] = {"person": _person, "room_view": _room_view, "holdout": _holdout}
 
 
 def make_annotator(name: str, **opts):

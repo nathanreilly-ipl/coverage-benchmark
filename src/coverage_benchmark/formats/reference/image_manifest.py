@@ -2,7 +2,8 @@
 
 Each reads the kept rows of the manifest (optionally narrowed by `where`, the filter's predicate
 syntax, several separated by ';'), embeds the images with its embedder and compares them by cosine
-distance; synthetic formats that are image sets convert by embedding their images the same way.
+distance; synthetic formats that are image sets convert by embedding their images the same way
+(a scene corpus then collapses each scene's renders into one row).
 They validate the same layout, so auto-detection takes the first registered (DINOv2); name another
 with --rformat.
 
@@ -25,6 +26,7 @@ from ...prepare import layout
 from ..base import EmbeddingSet, Item, RFormat, Validation
 from ..synthetic.agentic_renders import AgenticRenders
 from ..synthetic.image_folder import ImageFolder
+from ..synthetic.scene_corpus import SceneCorpus
 
 
 class ImageManifest(RFormat):
@@ -97,6 +99,9 @@ class ImageManifest(RFormat):
 
     def visit_image_folder(self, s: ImageFolder) -> EmbeddingSet:
         return self._embed(s.items(), s.root, s.provenance())
+
+    def visit_scene_corpus(self, s: SceneCorpus) -> EmbeddingSet:
+        return s.collapse(self._embed(s.items(), s.root, s.provenance()))
 
 
 class ImageManifestDinov2(ImageManifest):

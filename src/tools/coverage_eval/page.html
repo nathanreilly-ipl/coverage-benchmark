@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coverage eval</title>
+<style>
+  :root {
+    --bg: #1f2022; --panel: #2a2c2f; --ink: #e8eaed; --muted: #a0a4a8; --line: #3d4044; --focus: #8ab4f8;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #e9ebee; --panel: #f7f8f9; --ink: #1f2022; --muted: #5c6166; --line: #c9cdd2; --focus: #1a66d2;
+            color-scheme: light; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+         display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; padding: 10px 16px;
+           border-bottom: 1px solid var(--line); position: relative; }
+  header button { padding: 3px 10px; }
+  #scores { position: absolute; right: 16px; top: 100%; margin-top: 6px; z-index: 5; width: min(380px, calc(100vw - 32px));
+            background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, .3); }
+  #scores h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+  #scores .metric { margin-top: 10px; }
+  #scores .metric .row { display: flex; align-items: baseline; gap: 10px; }
+  #scores .value { font-size: 22px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  #scores p { margin: 2px 0 0; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); }
+  #progress { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .question { padding: 10px 16px 0; }
+  .question b { font-weight: 600; }
+  #banner { margin: 8px 16px 0; padding: 6px 10px; border: 1px solid var(--focus); border-radius: 6px; display: none; }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px;
+         padding: 12px 16px; }
+  .col { min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+  .col h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 0;
+            color: var(--muted); }
+  #ref { flex: 1; min-height: 0; background: var(--panel); border-radius: 8px; padding: 6px; }
+  #ref img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-in; }
+  #tiles { flex: 1; min-height: 0; display: grid; gap: 8px; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+           grid-auto-rows: minmax(0, 1fr); }
+  .tile { background: var(--panel); border-radius: 8px; padding: 4px; min-height: 0; display: grid; gap: 3px;
+          grid-template-columns: repeat(var(--inner, 1), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); }
+  .pic { position: relative; min-height: 0; border-radius: 5px; }
+  .pic img { width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block; cursor: zoom-in; }
+  .matching .pic img { cursor: pointer; }
+  .pic.picked { outline: 3px solid var(--focus); outline-offset: -1px; }
+  .pic .badge { position: absolute; left: 6px; top: 6px; padding: 1px 7px; border-radius: 4px; font-size: 12px;
+                font-weight: 600; background: var(--focus); color: var(--bg); display: none; pointer-events: none; }
+  .pic.picked .badge { display: block; }
+  .pic .zoom { position: absolute; right: 5px; top: 5px; padding: 0 6px; font-size: 15px; line-height: 22px;
+               background: rgba(0, 0, 0, .55); color: #fff; border: 0; border-radius: 4px; display: none; }
+  .matching .pic .zoom { display: block; }
+  .colhead { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
+  #pickinfo { font-size: 13px; }
+  #done { display: none; grid-column: 1 / -1; align-self: center; justify-self: center; text-align: center; max-width: 620px; }
+  #done.panel { text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+                padding: 18px 22px; }
+  #done.panel h2 { margin-top: 0; }
+  #done .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  #done .actions button.primary { border-color: var(--focus); }
+  #done ul { padding-left: 20px; margin: 8px 0 0; }
+  #done li { margin: 4px 0; }
+  .itbtn[hidden] { display: none; }
+  #rounds { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+  #rounds table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  #rounds td, #rounds th { padding: 2px 12px 2px 0; text-align: left; font-weight: normal; }
+  #rounds th { color: var(--muted); }
+  footer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px 14px;
+           border-top: 1px solid var(--line); }
+  button { font: inherit; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel);
+           color: var(--ink); cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  button.chosen { outline: 2px solid var(--focus); outline-offset: 1px; }
+  button:disabled { opacity: .5; cursor: default; }
+  kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px;
+        margin-left: 6px; color: var(--muted); }
+  .spacer { flex: 1; }
+  #answers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #answers .rate { min-width: 52px; }
+  #answers .rate b { font-size: 15px; }
+  #answers .rate span { color: var(--muted); margin-left: 6px; }
+  #answers .gap { width: 12px; }
+  #status { min-height: 1.4em; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, .9); display: none; flex-direction: column;
+              align-items: center; justify-content: center; gap: 10px; cursor: zoom-out; z-index: 10; }
+  #lightbox img { max-width: 97vw; max-height: calc(97vh - 56px); }
+  #lightbar { display: flex; gap: 14px; align-items: center; color: #c8ccd0; }
+  #lightbar[hidden] { display: none; }
+  @media (max-width: 860px) {
+    main { display: block; overflow: auto; }
+    #ref img { height: auto; max-height: 60vh; }
+    #tiles { grid-auto-rows: auto; margin-top: 12px; }
+    .pic img { height: auto; }
+    .pic .badge { font-size: 0; padding: 0; }
+    .pic .badge::after { content: "✓"; font-size: 12px; padding: 1px 5px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Coverage eval</h1>
+  <span class="muted" id="run"></span>
+  <span id="progress" class="muted"></span>
+  <button id="it-train" class="itbtn" hidden>Train next round</button>
+  <button id="it-test" class="itbtn" hidden>Test precision/recall</button>
+  <button id="it-next" class="itbtn" hidden>Next round</button>
+  <button id="scores-toggle" aria-expanded="false" aria-controls="scores" hidden>Scores<kbd>P</kbd></button>
+  <div id="scores" hidden></div>
+</header>
+<div class="question">
+  <b>Does the synthetic set cover this photo?</b>
+  <span class="muted" id="hint"></span>
+</div>
+<div id="banner"></div>
+<main>
+  <section class="col" id="refcol">
+    <h2 id="refhead">Reference photo</h2>
+    <div id="ref"><img alt="Reference photo"></div>
+  </section>
+  <section class="col" id="tilecol">
+    <div class="colhead"><h2 id="tilehead">Nearest synthetic images</h2><span id="pickinfo" class="muted"></span></div>
+    <div id="tiles"></div>
+  </section>
+  <div id="done"></div>
+</main>
+<footer>
+  <div id="answers"></div>
+  <span class="spacer"></span>
+  <span id="status" class="muted" role="status"></span>
+  <button id="back">Back<kbd>&larr;</kbd></button>
+  <button id="forward">Return to new photos<kbd>&rarr;</kbd></button>
+</footer>
+<div id="lightbox"><img alt="Enlarged image">
+  <div id="lightbar" hidden><button id="lb-pick">This one matches<kbd>M</kbd></button><span>Click or Esc to close</span></div>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+// Answers by kind, as the server counts them: "1".."5" (unsure counts as 3), and the earlier scale's
+// covered / uncovered; not_a_room_view on both scales. A server from before ratings sends "unsure".
+const NAMES = {"1": "1", "2": "2", "3": "3", "4": "4", "5": "5", covered: "covered", uncovered: "not covered",
+               unsure: "unsure", not_a_room_view: "not a room view"};
+const NOT_ROOM = {kinds: ["not_a_room_view"], send: {verdict: "not_a_room_view"}, label: "Not a room view", key: "x"};
+const SCALES = {
+  rating: [
+    {kinds: ["1"], send: {rating: 1}, n: "1", note: "not covered", key: "1"},
+    {kinds: ["2"], send: {rating: 2}, n: "2", key: "2"},
+    {kinds: ["3", "unsure"], send: {rating: 3}, n: "3", note: "neutral, unsure", key: "3"},
+    {kinds: ["4"], send: {rating: 4}, n: "4", key: "4"},
+    {kinds: ["5"], send: {rating: 5}, n: "5", note: "fully covered", key: "5"},
+    NOT_ROOM],
+  verdict: [
+    {kinds: ["covered"], send: {verdict: "covered"}, label: "Covered", key: "c"},
+    {kinds: ["uncovered"], send: {verdict: "uncovered"}, label: "Not covered", key: "u"},
+    {kinds: ["3", "unsure"], send: {verdict: "unsure"}, label: "Unsure", key: "s"},
+    NOT_ROOM],
+};
+const HINTS = {
+  rating: "Rate 1 to 5 (keys 1-5): 5, a synthetic image matches it as closely as is reasonably possible; " +
+          "1, nothing covers it; 3, neutral or unsure. X: not a room view.",
+  verdict: "Keys C covered, U not covered, S unsure, X not a room view.",
+};
+let state = null, scale = "verdict", current = null, revising = false, historyAt = -1, shownAt = 0, busy = false;
+let scoresOpen = false;
+// the matching image picked for the current photo, {tile, render} (both from 0), sent with the answer;
+// lightboxPick: the synthetic image the lightbox shows. A server from before matches sends no state.match.
+let picked = null, lightboxPick = null;
+try { scoresOpen = localStorage.getItem("coverage-eval-scores") === "open"; } catch (e) {}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function metric(name, what, r, extra) {
+  const box = el("div", "metric"), row = el("div", "row");
+  row.append(el("span", "value", r && r.value !== null ? r.value.toFixed(3) : "–"), el("b", "", name));
+  box.append(row, el("p", "muted", what));
+  if (r && r.value !== null)
+    box.append(el("p", "muted", `${r.k} of ${r.n}; 95% interval ${r.low.toFixed(2)}-${r.high.toFixed(2)}`));
+  if (extra) box.append(el("p", "", extra));
+  return box;
+}
+
+function renderScores(s) {
+  const head = el("h3", "", s.at ? `Scores as of answer ${s.at}` : "Scores");
+  const note = el("p", "muted", s.at
+    ? `Updated every ${s.every} answers, so no single answer moves them; next update at answer ${s.next}.`
+    : `Shown from answer ${s.every} on (next update at answer ${s.next}).`);
+  const parts = [head, note];
+  const who = IT() ? `round ${s.round}'s space` : "the run";
+  if (IT()) parts.splice(1, 0, el("p", "muted", `On the held-out test photos, in ${who}.`));
+  if (s.at) parts.push(
+    metric("recall", `Of the photos you judged uncovered (1-2), the share ${who} calls uncovered.`, s.recall,
+           `Target above ${s.target}: ${s.target_met}.`),
+    metric("precision", `Of the photos ${who} calls uncovered, the share you judged uncovered.`, s.precision));
+  if (s.rounds && s.rounds.length) {
+    const box = el("div"), t = el("table"), f = r => r && r.value !== null ? r.value.toFixed(3) : "–";
+    box.id = "rounds";
+    box.append(el("p", "muted", "Earlier rounds, on the answers that count for them (the same images shown), " +
+                                "as of their last update:"));
+    const hr = el("tr");
+    ["round", "answers", "as of", "recall", "precision"].forEach(h => hr.append(el("th", "", h)));
+    t.append(hr);
+    s.rounds.forEach(r => {
+      const tr = el("tr");
+      [r.round, r.answered, r.at || "–", f(r.recall), f(r.precision)].forEach(v => tr.append(el("td", "", String(v))));
+      t.append(tr);
+    });
+    box.append(t);
+    parts.push(box);
+  }
+  $("#scores").replaceChildren(...parts);
+}
+
+// coverage-iterate: state.iteration holds the round, the mode (train, prompt: just trained, test) and progress
+function IT() { return state && state.iteration; }
+
+async function refreshScores() {
+  if (!scoresOpen || $("#scores-toggle").hidden) return;
+  try { renderScores(await api("/api/scores")); } catch (e) { status(`Scores: ${e.message}`); }
+}
+
+function showScores(open) {
+  scoresOpen = open;
+  try { localStorage.setItem("coverage-eval-scores", open ? "open" : "closed"); } catch (e) {}
+  $("#scores").hidden = !open;
+  $("#scores-toggle").setAttribute("aria-expanded", String(open));
+  refreshScores();
+}
+
+function buildAnswers() {
+  const box = $("#answers");
+  box.replaceChildren(...SCALES[scale].flatMap(a => {
+    const b = document.createElement("button");
+    b.answer = a;
+    if (a.n) {
+      b.className = "rate";
+      const n = document.createElement("b");
+      n.textContent = a.n;
+      b.append(n);
+      if (a.note) { const t = document.createElement("span"); t.textContent = a.note; b.append(t); }
+    } else {
+      const k = document.createElement("kbd");
+      k.textContent = a.key.toUpperCase();
+      b.append(a.label, k);
+    }
+    if (a === NOT_ROOM) { const g = document.createElement("span"); g.className = "gap"; return [g, b]; }
+    return [b];
+  }));
+}
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+function status(msg) { $("#status").textContent = msg || ""; }
+
+function showIteration(it) {
+  $("#title").textContent = "Coverage iteration";
+  $("#run").textContent = `${it.run} · ${it.name}`;
+  const b = it.batch, tr = it.train;
+  $("#progress").textContent =
+    it.mode === "train" ? `Round ${it.round} · training` + (b ? `, batch ${b.number}: ${b.answered} of ${b.size}` : "") +
+      ` · this round ${tr.covered} rated 4-5, ${tr.uncovered} rated 1-2 (training needs ${tr.min_answers}, ` +
+      `at least ${tr.min_each} each)`
+    : it.mode === "test" ? `Round ${it.round} · precision/recall test: ${it.test.answered} of ${it.test.photos} ` +
+      "held-out photos" + (state.stale ? ` · ${state.stale} answered in earlier rounds about other images` : "")
+    : `Round ${it.round} ready`;
+  $(".question").style.display = it.mode === "prompt" ? "none" : "";
+  $("#it-train").hidden = it.mode !== "train";
+  $("#it-train").textContent = tr && !tr.ready ? "Train next round (not enough answers yet)" : "Train next round";
+  $("#it-test").hidden = it.mode !== "train";
+  $("#it-next").hidden = it.mode !== "test";
+  const canScore = it.mode === "test";
+  $("#scores-toggle").hidden = !canScore;
+  $("#scores").hidden = !(canScore && scoresOpen);
+  $("#tilehead").textContent = "Nearest synthetic stand-ins";
+  $("#hint").textContent = `Left: a reference photo. Right: the ${state.show} of this batch's ` +
+    `${(b && b.synthetic) || it.synthetic_size} ` +
+    "Places photos standing in for the synthetic set that are nearest to it, nearest first. Optional, before " +
+    "answering: click the stand-in that matches the photo best (click it again to clear). ⤢ enlarges an image, " +
+    "and so does a click on the photo. " + HINTS[scale];
+}
+
+function showHeader() {
+  if (IT()) return showIteration(IT());
+  const v = state.by_answer || state.by_verdict;
+  const shown = Object.keys(v).filter(k => v[k] || (scale === "rating" ? /^[1-5]$/.test(k) : k in {covered: 1, uncovered: 1}));
+  $("#run").textContent = state.run;
+  $("#progress").textContent = `${state.answered} answered · ${state.remaining} to go  (` +
+    shown.map(k => `${scale === "rating" && !/^[1-5]$/.test(k) && k !== "not_a_room_view" ? "earlier " : ""}${NAMES[k]}: ${v[k]}`)
+      .join(" · ") + ")" +
+    (state.stale ? ` · ${state.stale} asked again (answered about other images)` : "");
+  const rows = state.rows === "scenes" ? "synthetic scenes (each box: every render of one scene)" : "synthetic images";
+  $("#tilehead").textContent = `Nearest synthetic ${state.rows}`;
+  $("#hint").textContent = `Left: a reference photo. Right: the ${state.show} ${rows} nearest to it, nearest first. ` +
+    (state.match ? "Optional, before answering: click the synthetic image that matches the photo best " +
+                   "(click it again to clear). ⤢ enlarges an image, and so does a click on the photo. "
+                 : "Click any image to enlarge. ") + HINTS[scale];
+}
+
+function showPick() {
+  document.querySelectorAll("#tiles .pic").forEach(p =>
+    p.classList.toggle("picked", !!picked && +p.dataset.tile === picked.tile && +p.dataset.render === picked.render));
+  if (!state.match || !current) return $("#pickinfo").textContent = "";
+  const many = current.tiles[0].length > 1;
+  $("#pickinfo").textContent = picked
+    ? `Matching image: ${picked.tile + 1}${many ? `, render ${picked.render + 1}` : ""} · click it again to clear`
+    : "Matching image: none picked (optional)";
+}
+
+function pick(tile, render) {
+  picked = picked && picked.tile === tile && picked.render === render ? null : {tile, render};
+  showPick();
+}
+
+function img(url, size, alt) {
+  const el = new Image();
+  el.src = `${url}?size=${size}`;
+  el.alt = alt;
+  el.dataset.full = `${url}?size=full`;
+  return el;
+}
+
+function preload(item) {
+  if (!item) return;
+  new Image().src = `${item.image}?size=main`;
+  item.tiles.flat().forEach(u => { new Image().src = `${u}?size=tile`; });
+}
+
+function render(item) {
+  current = item;
+  const done = !item;
+  $("#refcol").style.display = $("#tilecol").style.display = done ? "none" : "";
+  $("#done").style.display = done ? "block" : "none";
+  document.querySelectorAll("#answers button").forEach(b => {
+    b.disabled = done;
+    b.classList.toggle("chosen", !!item && b.answer.kinds.includes(item.answer));
+  });
+  $("#forward").style.display = revising ? "" : "none";
+  $("#banner").style.display = revising ? "block" : "none";
+  if (done && IT()) return renderIterationDone(IT());
+  if (done) {
+    const h = document.createElement("h2"), p = document.createElement("p"), c = document.createElement("code");
+    h.textContent = "Every photo has an answer.";
+    p.className = "muted";
+    c.textContent = `coverage-eval --run ${state.run_dir} --score`;
+    p.append("Score the run with ", c, ", or press ← to revise answers.");
+    $("#done").replaceChildren(h, p);
+    return;
+  }
+  if (revising) $("#banner").textContent = `Revising an earlier answer (${NAMES[item.answer] || "none"}). ` +
+    "Answer again to change it, or press → to return to new photos.";
+  $("#refhead").textContent = !IT() ? `Reference photo · ${item.position} of ${state.total} in the asking order`
+    : IT().mode === "test" ? `Test photo · ${item.position} of ${IT().test.photos}`
+    : `Reference photo · ${item.position} asked this round`;
+  $("#ref").replaceChildren(img(item.image, "main", "Reference photo"));
+  $("#tiles").replaceChildren(...item.tiles.map((urls, t) => {
+    const box = el("div", "tile");
+    box.style.setProperty("--inner", inner(urls.length));
+    urls.forEach((u, m) => {
+      const p = el("div", "pic"), zoom = el("button", "zoom", "⤢");
+      p.dataset.tile = t; p.dataset.render = m;
+      zoom.title = "Enlarge";
+      zoom.setAttribute("aria-label", `Enlarge synthetic image ${t + 1}`);
+      p.append(img(u, "tile", `Synthetic image ${t + 1}` + (urls.length > 1 ? `, render ${m + 1}` : "")),
+               el("span", "badge", "Match"), zoom);
+      box.append(p);
+    });
+    return box;
+  }));
+  picked = item.match ? {tile: item.match[0], render: item.match[1]} : null;
+  showPick();
+  layoutTiles();
+  shownAt = performance.now();
+}
+
+const ASPECT = 4 / 3, GAP = 8, PAD = 8;     // renders' width / height; grid gap and tile padding, px
+function inner(m) { return m <= 1 ? 1 : m <= 4 ? 2 : 3; }
+
+function layoutTiles() {
+  // the column count that shows the images largest in the space there is
+  if (!current) return;
+  const box = $("#tiles"), n = current.tiles.length, m = current.tiles[0].length;
+  const k = inner(m), tileAspect = k * ASPECT / Math.ceil(m / k);
+  let best = Math.min(4, n), bestW = 0;
+  if (!matchMedia("(max-width: 860px)").matches && box.clientWidth && box.clientHeight) {
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c);
+      const w = Math.min((box.clientWidth - GAP * (c - 1)) / c - PAD, ((box.clientHeight - GAP * (r - 1)) / r - PAD) * tileAspect);
+      if (w > bestW) { bestW = w; best = c; }
+    }
+  }
+  box.style.setProperty("--cols", best);
+}
+window.addEventListener("resize", layoutTiles);
+
+async function nextNew() {
+  revising = false; historyAt = -1;
+  const q = await api("/api/queue?n=3");
+  if (IT()) { state = await api("/api/state"); showHeader(); }     // the queue may have started a batch
+  render(q[0]);
+  q.slice(1).forEach(preload);
+}
+
+async function answer(a) {
+  if (busy || !current) return;
+  busy = true;
+  try {
+    state = await api("/api/answer", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ref: current.ref, ...a.send, seconds: (performance.now() - shownAt) / 1000,
+                            ...(state.match && picked ? {match: [picked.tile, picked.render]} : {})})});
+    showHeader();
+    refreshScores();
+    status(revising ? `Changed to ${NAMES[a.kinds[0]]}.` : "");
+    await nextNew();
+  } catch (e) { status(`Not saved: ${e.message}`); }
+  finally { busy = false; }
+}
+
+async function back() {
+  if (busy) return;
+  busy = true;
+  try {
+    const hist = await api("/api/history");
+    const at = revising ? historyAt + 1 : 0;
+    if (at >= hist.length) { status(hist.length ? "That was the first answer." : "No answers yet."); return; }
+    historyAt = at; revising = true;
+    render(await api(`/api/item?ref=${encodeURIComponent(hist[at].ref)}`));
+    status("");
+  } catch (e) { status(e.message); }
+  finally { busy = false; }
+}
+
+async function forward() {
+  if (busy || !revising) return;
+  busy = true;
+  try {
+    if (historyAt > 0) {
+      const hist = await api("/api/history");
+      historyAt -= 1;
+      render(await api(`/api/item?ref=${encodeURIComponent(hist[historyAt].ref)}`));
+    } else {
+      await nextNew();
+    }
+    status("");
+  } catch (e) { status(e.message); }
+  finally { busy = false; }
+}
+
+const pct = x => 100 * x >= 9.5 ? `${Math.round(100 * x)}%` : 100 * x >= 0.05 ? `${(100 * x).toFixed(1)}%` : "under 0.1%";
+
+function renderIterationDone(it) {
+  const box = $("#done");
+  box.className = "panel";
+  if (it.mode !== "prompt") {
+    box.className = "";
+    box.replaceChildren(el("h2", "", it.mode === "test" ? "Every test photo has an answer."
+                                                         : "Every training photo has been asked this round."),
+                        el("p", "muted", it.mode === "test" ? "Press ← to revise answers, or go to the next round."
+                                                            : "Train the next round, or press ← to revise answers."));
+    return;
+  }
+  const t = it.made_by, items = [];
+  if (t) {
+    const p = t.pairs;
+    items.push(`Trained on round ${t.round}'s answers: ${p.covered} pairs rated 4-5 (${p.covered_with_pick} with a ` +
+               `picked match), ${p.uncovered} rated 1-2.`,
+               `Removed ${t.kept} direction${t.kept === 1 ? "" : "s"} (${t.directions_total} learned so far, on top of ` +
+               `the run's own). ${t.kept === 1 ? "It carries" : "They carry"} ${pct(t.removed.covered_pairs)} of the ` +
+               `covered pairs' differences and ${pct(t.removed.uncovered_pairs)} of the uncovered pairs'.`);
+    if (t.category.between !== null)
+      items.push(`Of the spread between Places categories, ${pct(t.category.between)} lies along them; of the spread ` +
+                 `within categories, ${pct(t.category.within)}.`);
+    items.push(`In the new space the nearest stand-in changed for ${t.nearest_changed.changed} of the ` +
+               `${t.nearest_changed.answers} photos you answered.`);
+  }
+  const ul = el("ul");
+  items.forEach(x => ul.append(el("li", "", x)));
+  const actions = el("div", "actions"), test = el("button", "primary", "Test precision/recall"),
+        next = el("button", "", "Next round");
+  test.dataset.mode = "test"; next.dataset.mode = "train";
+  actions.append(test, next);
+  box.replaceChildren(el("h2", "", `Round ${it.round} is ready`), ul,
+    el("p", "muted", "The test rates fixed held-out photos in the new space (an answer counts for every round " +
+                     "that shows the same images). The next round labels new training photos in it."),
+    actions);
+}
+
+async function reload() {
+  state = await api("/api/state");
+  revising = false; historyAt = -1;
+  $("#done").className = "";
+  showHeader();
+  if (IT() && IT().mode === "prompt") render(null);
+  else await nextNew();
+  refreshScores();
+}
+
+async function iterationAction(path, body, waiting) {
+  if (busy) return;
+  busy = true;
+  try {
+    if (waiting) status(waiting);
+    const out = await api(path, {method: "POST", headers: {"Content-Type": "application/json"},
+                                 body: JSON.stringify(body || {})});
+    if (out.ok === false) { status(out.message); return; }
+    status("");
+    await reload();
+  } catch (e) { status(e.message); }
+  finally { busy = false; }
+}
+
+function openLightbox(src, which) {
+  lightboxPick = which || null;
+  $("#lightbar").hidden = !(state.match && lightboxPick);
+  $("#lightbox img").src = src;
+  $("#lightbox").style.display = "flex";
+}
+function closeLightbox() { $("#lightbox").style.display = "none"; $("#lightbox img").removeAttribute("src"); }
+function pickFromLightbox() {
+  if (state.match && lightboxPick) { picked = null; pick(lightboxPick.tile, lightboxPick.render); }
+  closeLightbox();
+}
+function where(p) { return {tile: +p.dataset.tile, render: +p.dataset.render}; }
+
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.closest("#lb-pick")) return pickFromLightbox();
+  if (t.closest("#lightbox")) return closeLightbox();
+  const p = t.closest("#tiles .pic");
+  if (p && t.closest(".zoom")) return openLightbox(p.querySelector("img").dataset.full, where(p));
+  if (p && state.match) { const w = where(p); return pick(w.tile, w.render); }
+  if (t.tagName === "IMG" && t.dataset.full) return openLightbox(t.dataset.full, p ? where(p) : null);
+  const b = t.closest("button");
+  if (!b) return;
+  if (b.answer) answer(b.answer);
+  else if (b.id === "it-train") iterationAction("/api/train", {}, "Training…");
+  else if (b.id === "it-test" || b.id === "it-next" || b.dataset.mode)
+    iterationAction("/api/mode", {mode: b.dataset.mode || (b.id === "it-test" ? "test" : "train")});
+  else if (b.id === "scores-toggle") showScores(!scoresOpen);
+  else if (b.id === "back") back();
+  else if (b.id === "forward") forward();
+});
+
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($("#lightbox").style.display === "flex") {
+    if (["Escape", " ", "Enter"].includes(e.key)) { e.preventDefault(); closeLightbox(); }
+    else if (e.key.toLowerCase() === "m") { e.preventDefault(); pickFromLightbox(); }
+    return;
+  }
+  const k = e.key.toLowerCase();
+  const a = SCALES[scale].find(a => a.key === k || (scale === "verdict" && k === "n" && a.key === "u"));
+  if (a) { e.preventDefault(); answer(a); }
+  else if (k === "p" && state && state.score_every && !$("#scores-toggle").hidden) { e.preventDefault(); showScores(!scoresOpen); }
+  else if (e.key === "ArrowLeft" || e.key === "Backspace") { e.preventDefault(); back(); }
+  else if (e.key === "ArrowRight" || e.key === "Escape") { e.preventDefault(); forward(); }
+});
+
+(async () => {
+  try {
+    state = await api("/api/state");
+    scale = state.scale || "verdict";          // a server from before ratings asks for verdicts
+    document.body.classList.toggle("matching", !!state.match);
+    buildAnswers();
+    showHeader();
+    if (state.score_every) { $("#scores-toggle").hidden = false; showScores(scoresOpen); }   // older servers have no scores
+    if (IT()) showHeader();
+    if (IT() && IT().mode === "prompt") render(null);
+    else await nextNew();
+  } catch (e) { status(`Could not reach the server: ${e.message}`); }
+})();
+</script>
+</body>
+</html>

@@ -8,8 +8,9 @@ from .base import FormatError, RFormat, SFormat, Validation
 from .reference.image_manifest import ImageManifestClip, ImageManifestDinov2, ImageManifestSiglip
 from .synthetic.agentic_renders import AgenticRenders
 from .synthetic.image_folder import ImageFolder
+from .synthetic.scene_corpus import SceneCorpus
 
-SFORMATS: list[type[SFormat]] = [AgenticRenders, ImageFolder]
+SFORMATS: list[type[SFormat]] = [AgenticRenders, SceneCorpus, ImageFolder]
 # the image-manifest formats read the same layout: auto-detection takes DINOv2, --rformat names another
 RFORMATS: list[type[RFormat]] = [ImageManifestDinov2, ImageManifestClip, ImageManifestSiglip]
 

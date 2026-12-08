@@ -46,6 +46,7 @@ def annotate(m: layout.Manifest, annotator: Annotator, all_rows: bool = False, f
     targets = [r for r in (m.rows if all_rows else m.kept()) if any(r[c] == "" for c in cols)]
     log(f"  {annotator.name}: annotating {len(targets)} rows ({'all' if all_rows else 'kept'} rows lacking values)")
     if targets:
+        annotator.bind(m.root)
         values = annotator.annotate([m.image_path(r) for r in targets])
         for r, v in zip(targets, values, strict=True):
             for c in annotator.columns:

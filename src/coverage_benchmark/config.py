@@ -36,6 +36,9 @@ DEFAULTS: dict = {
         "annotators": {
             "person": {"model_id": "PekingU/rtdetr_r50vd_coco_o365", "revision": "457857cec8ac28ddede40ecee9eed2beca321af8",
                        "device": "auto", "batch": 32, "workers": 8, "floor": 0.3},
+            "room_view": {"labels": "config/room_view_labels.csv", "labels_root": "/mnt/data/nathan.reilly/datasets/places365",
+                          "folds": 10, "seed": 0},
+            "holdout": {"parts": 100, "salt": "coverage-benchmark/holdout/0"},
         },
         "sheets": {"n": 36, "seed": 0, "thumb": [224, 168], "cols": 6},
     },
@@ -52,12 +55,14 @@ DEFAULTS: dict = {
         "cache": {"enabled": True, "dir": "~/.cache/coverage-benchmark"},
     },
     "run": {
+        "reference": "data/places365_val_indoor",
         "formats": {"sformat": "auto", "rformat": "auto", "sopt": {}, "ropt": {}},
         "categories": "config/categories.yaml",
-        "adapt": {"pool": "data/places365_train_indoor", "centre": "auto", "offsets": True, "min_synthetic": 10,
-                  "min_pool": 50, "strip": True, "max_directions": 64, "pool_per_category": 2000, "folds": 2, "seed": 0},
+        "adapt": {"pool": "data/places365_train_indoor", "pool_where": None, "centre": "auto", "offsets": True, "min_synthetic": 10,
+                  "min_pool": 50, "strip": True, "max_directions": 64, "pool_per_category": 2000, "folds": 2, "seed": 0,
+                  "learned": None},
         "metrics": {"k": 5, "ref_sample": None, "repeats": 10, "seed": 0, "chunk": 2048, "random_floor": True,
-                    "mean_floor": True},
+                    "mean_floor": True, "decision": "matched"},
         "outputs": {"closest_pairs": 100, "previews": True,
                     "unadapted": {"enabled": True, "previews": ["projection"]}},
     },
@@ -69,7 +74,8 @@ DEFAULTS: dict = {
                        "umap": {"metric": "cosine", "n_neighbors": 15, "min_dist": 0.1}},
         "decision": {"scale": "linear", "marker_size": 16},
         "sheet": {"mode": "coverage", "n_random": 8, "n_pairs": 12, "pairs_per_row": 4, "thumb": [256, 192], "seed": 0,
-                  "coverage": {"areas": 6, "examples": 4, "pairs": 8}},
+                  "coverage": {"areas": 6, "examples": 4, "pairs": 8, "covered_areas": 0, "covered_examples": 2,
+                               "focus": []}},
         "categories": {"cols": 4, "max_panels": 16, "marker_size": 14},
         "figure": {"dpi": 140},
     },
@@ -137,6 +143,12 @@ def load(user_file: Path | None = None, sets=(), config_dir: Path | None = None)
             except ConfigError as e:
                 raise ConfigError(f"{f}: {e}") from None
         cfg[step] = layer
+    return override(cfg, user_file, sets)
+
+
+def override(cfg: dict, user_file: Path | None = None, sets=()) -> dict:
+    """`cfg` ({step: settings}) with a --config file, then --set items, layered over it; validated."""
+    cfg = copy.deepcopy(cfg)
     if user_file is not None:
         doc = _read(user_file)
         unknown = sorted(set(doc) - set(STEPS))
@@ -152,6 +164,17 @@ def load(user_file: Path | None = None, sets=(), config_dir: Path | None = None)
             cfg[step] = merge(cfg[step], part, (step,))
     validate(cfg)
     return cfg
+
+
+def overlay(base: dict, over: dict) -> dict:
+    """`base` with every value `over` holds for a key `base` has, key by key: a finished run's saved
+    settings over the current defaults, where settings added since keep their defaults and ones
+    removed since are dropped."""
+    out = copy.deepcopy(base)
+    for k, v in over.items():
+        if k in out:
+            out[k] = overlay(out[k], v) if isinstance(out[k], dict) and isinstance(v, dict) else copy.deepcopy(v)
+    return out
 
 
 def _check(cond: bool, msg: str) -> None:
@@ -178,8 +201,11 @@ def validate(cfg: dict) -> dict:
     _check(isinstance(m["chunk"], int) and m["chunk"] >= 1, "run.metrics.chunk must be an integer >= 1")
     _check(isinstance(m["random_floor"], bool) and isinstance(m["mean_floor"], bool),
            "run.metrics.random_floor and mean_floor must be true or false")
+    _check(m["decision"] in ("matched", "full"), f"run.metrics.decision must be matched or full, got {m['decision']!r}")
     a = cfg["run"]["adapt"]
     _check(a["pool"] is None or isinstance(a["pool"], str), "run.adapt.pool must be null or a path")
+    _check(a["pool_where"] is None or isinstance(a["pool_where"], str),
+           "run.adapt.pool_where must be null or a row filter (the filter's predicates, separated by ';')")
     _check(a["centre"] in ("auto", True, False), "run.adapt.centre must be auto, true or false")
     _check(all(isinstance(a[k], bool) for k in ("offsets", "strip")), "run.adapt.offsets and strip must be true or false")
     _check(all(isinstance(a[k], int) and a[k] >= 2 for k in ("min_synthetic", "min_pool")),
@@ -189,6 +215,8 @@ def validate(cfg: dict) -> dict:
            "run.adapt.pool_per_category must be null or an integer >= 2")
     _check(isinstance(a["folds"], int) and a["folds"] >= 1, "run.adapt.folds must be an integer >= 1 (1 = no cross-fitting)")
     _check(isinstance(a["seed"], int), "run.adapt.seed must be an integer")
+    _check(a["learned"] is None or isinstance(a["learned"], str),
+           "run.adapt.learned must be null or a path to a directions file (coverage-iterate's round_NN/directions.npz)")
     mr = cfg["preview"]["colour"]["margin_range"]
     _check(mr == "auto" or (isinstance(mr, list) and len(mr) == 2 and 0 < mr[0] < 1 < mr[1]),
            "preview.colour.margin_range must be auto or [lo, hi] with 0 < lo < 1 < hi")
@@ -198,8 +226,13 @@ def validate(cfg: dict) -> dict:
                f"{'.'.join(path)} must be [width, height]")
     ps = cfg["preview"]["sheet"]
     _check(ps["mode"] in ("coverage", "pairs"), "preview.sheet.mode must be coverage or pairs")
-    _check(all(isinstance(v, int) and v >= 1 for v in ps["coverage"].values()),
+    _check(all(isinstance(ps["coverage"][k], int) and ps["coverage"][k] >= 1 for k in ("areas", "examples", "pairs")),
            "preview.sheet.coverage: areas, examples and pairs must be integers >= 1")
+    _check(isinstance(ps["coverage"]["covered_areas"], int) and ps["coverage"]["covered_areas"] >= 0
+           and isinstance(ps["coverage"]["covered_examples"], int) and 1 <= ps["coverage"]["covered_examples"] <= 10,
+           "preview.sheet.coverage: covered_areas must be an integer >= 0, covered_examples one from 1 to 10")
+    _check(isinstance(ps["coverage"]["focus"], list) and all(isinstance(f, str) for f in ps["coverage"]["focus"]),
+           "preview.sheet.coverage.focus must be a list of shared category names")
     pc = cfg["preview"]["categories"]
     _check(all(isinstance(pc[k], int) and pc[k] >= 1 for k in ("cols", "max_panels")) and pc["marker_size"] > 0,
            "preview.categories: cols and max_panels must be integers >= 1, marker_size > 0")
@@ -218,6 +251,8 @@ def validate(cfg: dict) -> dict:
            f"run.outputs.previews must be true, false or a list of {', '.join(PREVIEWS)}")
     _check(cfg["run"]["categories"] is None or isinstance(cfg["run"]["categories"], str),
            "run.categories must be null or a path")
+    _check(cfg["run"]["reference"] is None or isinstance(cfg["run"]["reference"], str),
+           "run.reference must be null or a path")
     ua = cfg["run"]["outputs"]["unadapted"]
     _check(isinstance(ua["enabled"], bool), "run.outputs.unadapted.enabled must be true or false")
     _check(isinstance(ua["previews"], list) and set(ua["previews"]) <= set(PREVIEWS),

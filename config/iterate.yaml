@@ -1,0 +1,35 @@
+# coverage-iterate (src/tools/coverage_eval/iterate.py): rounds of human eval on Places365 photos
+# alone, one pool sample standing in for the synthetic set and another for the reference, each round
+# fitting directions to remove from a run's space. An iteration keeps the settings above `train` that
+# it was started with (synthetic.size until --set synthetic.size=N changes it for new batches);
+# `train` and score_every apply from the next training on.
+
+reference:
+  size: 1000             # reference photos drawn from the pool (asked about, and the k-NN radii)
+  draw: like_run         # like_run: the run's reference mix of Places labels; uniform: any pool photo
+  test_share: 0.3        # held out for the precision/recall test, never asked in training
+synthetic:
+  size: 100              # stand-in synthetic photos per batch, in the run's mix (20 of each of 5 room types);
+                         # fewer stand-ins, fewer photos with a match
+  draw: like_run         # like_run: the run's synthetic rows' categories (run.categories); uniform: any
+  candidates: 20         # pool photos kept per stand-in drawn, per category (draws come from these)
+batch: 10                # photos asked per batch; each batch draws new stand-ins
+show: 8                  # stand-ins shown per photo, nearest first
+seed: 0
+photos:
+  pool: null             # null: the run's adaptation pool (disjoint from its reference)
+  where: null            # null: the run's pool_where filter
+
+train:
+  min_answers: 30        # answers rated 1-2 or 4-5 a round needs before training does anything
+  min_each: 10           # ... with at least this many on each side
+  weight_of_4: 0.5       # a 4's pair counts this much against a 5's
+  balance: true          # training batches aim for about half rated covered: the share from the stand-ins'
+                         # categories follows your answers (20-80%); called covered and not alternate in each
+  max_directions: 3      # at most this many directions per round
+  min_ratio: 1.0         # kept only if it carries a larger share of covered than of uncovered pair differences
+  resamples: 200         # bagged refits on resampled pairs
+  min_stability: 0.5     # kept only if, on average, at least this share of it is in a refit's top directions
+  significance: 0.05     # kept only if its gap beats this share of label shuffles at most
+
+score_every: 10          # the test's scores panel moves only every this many answers

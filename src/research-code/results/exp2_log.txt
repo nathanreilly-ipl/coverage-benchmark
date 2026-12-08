@@ -1,0 +1,181 @@
+mlp seed 0 full: 0.0040
+mlp seed 0 no_diner: 0.0040
+mlp seed 0 no_restaurant: 0.0048
+mlp seed 0 no_retro: 0.0152
+mlp seed 0 no_dim: 0.0159
+mlp seed 0 pairs_only: 0.0047
+mlp seed 0 random_half: 0.0048
+mlp seed 0 living+restaurant: 0.0076
+mlp seed 0 living+bathroom: 0.0071
+mlp seed 1 full: 0.0040
+mlp seed 1 no_diner: 0.0040
+mlp seed 1 no_restaurant: 0.0048
+mlp seed 1 no_retro: 0.0152
+mlp seed 1 no_dim: 0.0150
+mlp seed 1 pairs_only: 0.0047
+mlp seed 1 random_half: 0.0048
+mlp seed 1 living+restaurant: 0.0076
+mlp seed 1 living+bathroom: 0.0070
+patch seed 0 full: 0.0047
+patch seed 0 no_diner: 0.0048
+patch seed 0 no_restaurant: 0.0051
+patch seed 0 no_retro: 0.0200
+patch seed 0 no_dim: 0.0133
+patch seed 0 pairs_only: 0.0061
+patch seed 0 random_half: 0.0060
+patch seed 0 living+restaurant: 0.0081
+patch seed 0 living+bathroom: 0.0072
+patch seed 1 full: 0.0041
+patch seed 1 no_diner: 0.0042
+patch seed 1 no_restaurant: 0.0049
+patch seed 1 no_retro: 0.0166
+patch seed 1 no_dim: 0.0127
+patch seed 1 pairs_only: 0.0063
+patch seed 1 random_half: 0.0057
+patch seed 1 living+restaurant: 0.0077
+patch seed 1 living+bathroom: 0.0072
+patch_pre seed 0: pretrained, reference error before fine-tuning 0.2490
+patch_pre seed 0 full: 0.0079
+patch_pre seed 0 no_diner: 0.0079
+patch_pre seed 0 no_restaurant: 0.0078
+patch_pre seed 0 no_retro: 0.0162
+patch_pre seed 0 no_dim: 0.0100
+patch_pre seed 0 pairs_only: 0.0080
+patch_pre seed 0 random_half: 0.0082
+patch_pre seed 0 living+restaurant: 0.0093
+patch_pre seed 0 living+bathroom: 0.0087
+patch_pre seed 1: pretrained, reference error before fine-tuning 0.3039
+patch_pre seed 1 full: 0.0078
+patch_pre seed 1 no_diner: 0.0078
+patch_pre seed 1 no_restaurant: 0.0077
+patch_pre seed 1 no_retro: 0.0182
+patch_pre seed 1 no_dim: 0.0098
+patch_pre seed 1 pairs_only: 0.0080
+patch_pre seed 1 random_half: 0.0080
+patch_pre seed 1 living+restaurant: 0.0090
+patch_pre seed 1 living+bathroom: 0.0084
+target seed 0: pretrained, reference error before fine-tuning 0.0433
+target seed 0 full: 0.0035
+target seed 0 no_diner: 0.0038
+target seed 0 no_restaurant: 0.0048
+target seed 0 no_retro: 0.0096
+target seed 0 no_dim: 0.0120
+target seed 0 pairs_only: 0.0053
+target seed 0 random_half: 0.0050
+target seed 0 living+restaurant: 0.0080
+target seed 0 living+bathroom: 0.0075
+target seed 1: pretrained, reference error before fine-tuning 0.0204
+target seed 1 full: 0.0036
+target seed 1 no_diner: 0.0038
+target seed 1 no_restaurant: 0.0048
+target seed 1 no_retro: 0.0122
+target seed 1 no_dim: 0.0124
+target seed 1 pairs_only: 0.0063
+target seed 1 random_half: 0.0056
+target seed 1 living+restaurant: 0.0079
+target seed 1 living+bathroom: 0.0074
+{
+ "mean_gap": {
+  "mlp": {
+   "full": 0.0,
+   "no_diner": 0.013,
+   "no_restaurant": 0.149,
+   "no_retro": 0.854,
+   "no_dim": 1.141,
+   "pairs_only": 0.256,
+   "random_half": 0.207,
+   "living+restaurant": 0.583,
+   "living+bathroom": 0.52
+  },
+  "patch": {
+   "full": 0.0,
+   "no_diner": 0.034,
+   "no_restaurant": 0.054,
+   "no_retro": 0.812,
+   "no_dim": 0.84,
+   "pairs_only": 0.369,
+   "random_half": 0.265,
+   "living+restaurant": 0.476,
+   "living+bathroom": 0.353
+  },
+  "patch_pre": {
+   "full": 0.0,
+   "no_diner": 0.0,
+   "no_restaurant": -0.003,
+   "no_retro": 0.587,
+   "no_dim": 0.432,
+   "pairs_only": 0.022,
+   "random_half": 0.027,
+   "living+restaurant": 0.112,
+   "living+bathroom": 0.056
+  },
+  "target": {
+   "full": 0.0,
+   "no_diner": 0.053,
+   "no_restaurant": 0.26,
+   "no_retro": 0.873,
+   "no_dim": 1.126,
+   "pairs_only": 0.628,
+   "random_half": 0.426,
+   "living+restaurant": 0.842,
+   "living+bathroom": 0.774
+  }
+ },
+ "full_design_error": {
+  "mlp": 0.003977560438215733,
+  "patch": 0.004403972998261452,
+  "patch_pre": 0.007861278019845486,
+  "target": 0.003578874049708247
+ },
+ "agreement_with_target": {
+  "mlp": {
+   "set_level_spearman": 1.0,
+   "item_level_spearman_mean": 0.762643293386782,
+   "gap_magnitude_vs_target": 0.7471719980239868
+  },
+  "patch": {
+   "set_level_spearman": 0.9761904761904763,
+   "item_level_spearman_mean": 0.7670747741663879,
+   "gap_magnitude_vs_target": 0.642746090888977
+  },
+  "patch_pre": {
+   "set_level_spearman": 0.9285714285714287,
+   "item_level_spearman_mean": 0.6168069892572476,
+   "gap_magnitude_vs_target": 0.24744315445423126
+  }
+ },
+ "diner_gap": {
+  "mlp": {
+   "no_diner": 0.459,
+   "living+restaurant": 0.41,
+   "living+bathroom": 0.77,
+   "no_restaurant": 0.799
+  },
+  "patch": {
+   "no_diner": 0.315,
+   "living+restaurant": 0.26,
+   "living+bathroom": 0.578,
+   "no_restaurant": 0.595
+  },
+  "patch_pre": {
+   "no_diner": 0.048,
+   "living+restaurant": 0.042,
+   "living+bathroom": 0.12,
+   "no_restaurant": 0.089
+  },
+  "target": {
+   "no_diner": 0.837,
+   "living+restaurant": 0.805,
+   "living+bathroom": 1.151,
+   "no_restaurant": 1.158
+  }
+ }
+}
+{
+ "cell_count": 0.5924112074606659,
+ "min_facet_pair": 0.5354749664315088,
+ "mlp_feature_knn": 0.45807471778771747,
+ "patch_feature_knn": 0.46861026524715044,
+ "patch_pre_feature_knn": 0.44471431262357164,
+ "target_feature_knn": 0.4924991553487515
+}

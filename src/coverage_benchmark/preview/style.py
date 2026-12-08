@@ -109,15 +109,45 @@ def save(fig, path) -> None:
     fig.savefig(path, facecolor=SURFACE, bbox_inches="tight", pad_inches=0.2)
 
 
+def ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def decision_of(report: dict, side: str | None = None) -> dict:
+    """The per-photo decision record of the run (or of its `side`, e.g. "floor"); runs from before
+    run.metrics.decision used the full reference."""
+    r = report[side] if side else report
+    return r.get("decision") or {"rule": "full", "k": report["k"], "ref_sample": None,
+                                 "n_ref": report["reference"]["n"], "coverage": r["full_reference"]["coverage"],
+                                 "chance": None}
+
+
+def decision_phrase(report: dict) -> str:
+    """How each photo drawn was decided, for captions."""
+    d = decision_of(report)
+    if d["rule"] == "matched":
+        return f"per photo, as a draw of {d['ref_sample']} decides it at even odds"
+    return "on the full reference"
+
+
+def radius_phrase(report: dict) -> str:
+    d = decision_of(report)
+    if d["rule"] == "matched" and d["k"] != report["k"]:
+        return (f"distance to the {ordinal(d['k'])} nearest other reference point (the {ordinal(report['k'])} "
+                f"in a draw of {d['ref_sample']}, scaled to {d['n_ref']})")
+    return f"distance to the {ordinal(d['k'])} nearest other reference point"
+
+
 def headline(report: dict) -> str:
     """The subtitle's coverage line, after the run's variant (a secondary output) when it has one."""
     m = report["matched"]
     cov = m["metrics"]["coverage"]
     ceil = f", ceiling {m['ceiling']['coverage']['mean']:.3f}" if m["ceiling"] else ""
-    full = report["full_reference"]["coverage"]
+    d = decision_of(report)
     variant = f"{report['variant']}\n" if report.get("variant") else ""
     fl = report.get("floor")
     floor = f", random floor {fl['matched']['coverage']['mean']:.3f}" if fl else ""
-    full_floor = f" (floor {fl['full_reference']['coverage']:.3f})" if fl else ""
+    full_floor = f" (floor {decision_of(report, 'floor')['coverage']:.3f})" if fl else ""
+    kk = f", k'={d['k']}" if d["k"] != report["k"] else ""
     return (f"{variant}coverage at matched n={m['ref_sample']}: {cov['mean']:.3f} ± {cov['std']:.3f}{floor}{ceil}; "
-            f"on the full reference (drawn here): {full:.3f}{full_floor}  (k={report['k']})")
+            f"{decision_phrase(report)} (drawn here): {d['coverage']:.3f}{full_floor}  (k={report['k']}{kk})")

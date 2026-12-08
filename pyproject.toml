@@ -21,6 +21,8 @@ dependencies = [
 
 [project.scripts]
 coverage-bench = "coverage_benchmark.cli:main"
+coverage-eval = "tools.coverage_eval.cli:main"
+coverage-iterate = "tools.coverage_eval.iterate_cli:main"
 
 [dependency-groups]
 dev = ["pytest>=8"]
@@ -28,6 +30,9 @@ dev = ["pytest>=8"]
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["coverage_benchmark", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -3,7 +3,7 @@ the visitor, adapt both sets (run.adapt, adapt.py), measure there, write the rep
 previews.
 
 Outputs in the run directory: report.json, config.yaml (the settings resolved for this run),
-reference_coverage.csv (per reference item, against the full reference), closest_pairs.csv,
+reference_coverage.csv (per reference item, its decision under run.metrics.decision), closest_pairs.csv,
 embeddings/{synthetic,reference}.npz (the adapted vectors measured), and the previews
 (projection.png, decision.png, coverage_sheet.jpg or comparison_sheet.jpg, categories.png; see
 preview/). With shared categories (run.categories) the report also holds like-with-like numbers per
@@ -29,14 +29,15 @@ from .metrics import knn, vendi
 
 
 def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, m: dict,
-            null: np.ndarray | None = None) -> tuple[dict, knn.PRDC, knn.PRDC | None]:
+            null: np.ndarray | None = None) -> tuple[dict, knn.Decision, knn.Decision | None]:
     """`m`: the run.metrics settings (k, ref_sample, repeats, seed, chunk, mean_floor). `null`: the
     random floor's set (as many contentless points as synthetic rows), scored exactly like the
     synthetic set: same reference subsamples (same seed), same k; with mean_floor, near-copies of
-    the reference mean are scored the same way. Returns the report block, the full-reference PRDC of
-    the synthetic set, and that of the null set."""
+    the reference mean are scored the same way. Returns the report block, the per-photo decision
+    (run.metrics.decision, knn.decide) of the synthetic set, and that of the null set."""
     dist, k, chunk = r.distance, m["k"], m["chunk"]
     full = knn.prdc(ref.X, syn.X, dist, k, chunk)
+    dec = knn.decide(ref.X, syn.X, dist, k, m["decision"], m["ref_sample"], chunk)
     groups = {}
     if any(lab is not None for lab in ref.labels):
         groups["label"] = ref.labels
@@ -47,6 +48,7 @@ def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, m: dict,
         "k": k,
         "matched": knn.matched(ref.X, syn.X, dist, k, m["ref_sample"], m["repeats"], m["seed"], groups or None, chunk),
         "full_reference": full.summary(),
+        "decision": dec.summary(),
         "vendi": {"synthetic": vendi.vendi(syn.X, **kern), "reference": vendi.vendi(ref.X, **kern),
                   "reference_at_synthetic_n": vendi.matched(ref.X, len(syn), m["repeats"], m["seed"], **kern),
                   "pooled": vendi.vendi(np.vstack([syn.X, ref.X]), **kern)},
@@ -56,13 +58,14 @@ def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, m: dict,
             "within_synthetic": knn.nn_summary(knn.kth_neighbour_distance(syn.X, dist, 1, chunk)),
         },
     }
-    null_full = None
+    null_dec = None
     if null is not None:
-        null_full = knn.prdc(ref.X, null, dist, k, chunk)
+        null_dec = knn.decide(ref.X, null, dist, k, m["decision"], m["ref_sample"], chunk)
         out["floor"] = {"kind": "random_directions", "n": int(len(null)),
                         "matched": knn.matched(ref.X, null, dist, k, m["ref_sample"], m["repeats"], m["seed"],
                                                None, chunk)["metrics"],
-                        "full_reference": null_full.summary()}
+                        "full_reference": knn.prdc(ref.X, null, dist, k, chunk).summary(),
+                        "decision": null_dec.summary()}
     copies = r.mean_samples(ref.X, len(syn), np.random.default_rng(m["seed"] + 1)) if m["mean_floor"] else None
     if copies is not None:
         out["mean_floor"] = {"kind": "near_copies_of_the_reference_mean", "n": int(len(copies)),
@@ -72,7 +75,7 @@ def measure(r: RFormat, syn: EmbeddingSet, ref: EmbeddingSet, m: dict,
     if syn.categories is not None and ref.categories is not None:
         from .metrics.categories import per_category
         out["categories"] = per_category(ref.X, syn.X, ref.categories, syn.categories, dist, m, null)
-    return out, full, null_full
+    return out, dec, null_dec
 
 
 def _save_embeddings(path: Path, e: EmbeddingSet) -> None:
@@ -85,21 +88,24 @@ def _save_embeddings(path: Path, e: EmbeddingSet) -> None:
     np.savez(path, **arrays)
 
 
-def _write_coverage_csv(path: Path, ref: EmbeddingSet, syn: EmbeddingSet, full: knn.PRDC,
-                        null_full: knn.PRDC | None = None) -> None:
+def _write_coverage_csv(path: Path, ref: EmbeddingSet, syn: EmbeddingSet, dec: knn.Decision,
+                        null_dec: knn.Decision | None = None) -> None:
     """One row per reference item, worst covered first; floor_distance / floor_covered are the
-    same decision against the random floor's set (empty without one)."""
+    same decision against the random floor's set (empty without one). closer: other reference
+    items nearer than the nearest synthetic one; chance (rule matched): the chance a matched
+    subsample counts the item covered."""
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["id", "label", "category", "radius", "nearest_synthetic", "distance", "margin", "covered",
-                    "floor_distance", "floor_covered"])
-        for i in np.argsort(-full.ref_nearest_distance):
-            r, d = full.ref_radius[i], full.ref_nearest_distance[i]
-            floor = ([f"{null_full.ref_nearest_distance[i]:.6f}", int(null_full.ref_covered[i])]
-                     if null_full is not None else ["", ""])
+                    "floor_distance", "floor_covered", "closer", "chance"])
+        for i in np.argsort(-dec.nearest_distance):
+            r, d = dec.radius[i], dec.nearest_distance[i]
+            floor = ([f"{null_dec.nearest_distance[i]:.6f}", int(null_dec.covered[i])]
+                     if null_dec is not None else ["", ""])
             w.writerow([ref.ids[i], ref.labels[i] or "", ref.categories[i] if ref.categories else "", f"{r:.6f}",
-                        syn.ids[full.ref_nearest[i]], f"{d:.6f}", f"{d / r:.6f}" if r > 0 else "inf",
-                        int(full.ref_covered[i]), *floor])
+                        syn.ids[dec.nearest[i]], f"{d:.6f}", f"{d / r:.6f}" if r > 0 else "inf",
+                        int(dec.covered[i]), *floor, int(dec.closer[i]),
+                        f"{dec.chance[i]:.4f}" if dec.chance is not None else ""])
 
 
 def _write_pairs_csv(path: Path, syn: EmbeddingSet, ref: EmbeddingSet, pairs) -> None:
@@ -160,12 +166,45 @@ def _attach_categories(syn: EmbeddingSet, ref: EmbeddingSet, s_source, r_source,
             log(f"  categories: no table for the {side} labels (source {source!r}); every {side} row is n/a")
 
 
+def from_report(report: dict, cfg: dict, log: Callable = print) -> Embedded:
+    """A finished run's formats, from its report: the reference format over the run's reference
+    directory and options (for its distance and floors), the detection it recorded; no rows."""
+    from .formats.base import Validation
+    r_cls = registry._by_name(report["reference"]["format"], registry.RFORMATS)
+    r = construct(r_cls, Path(report["reference"]["dir"]), report["reference"]["options"] or {},
+                  cache_dir=configlib.cache_dir(cfg), log=log, embed=cfg["embed"])
+    def checks(side):
+        return [(c["format"], Validation(c["ok"], c["reason"])) for c in report[side]["detection"]]
+    return Embedded(r, None, None, report["synthetic"]["format"], report["reference"]["format"], checks("synthetic"),
+                    checks("reference"), report["synthetic"]["options"], report["reference"]["options"])
+
+
+def decision_rule(report: dict) -> str:
+    """The per-photo decision rule a finished run used (run.metrics.decision); runs from before the
+    setting used the full reference."""
+    return (report.get("decision") or {}).get("rule") or report["config"]["run"]["metrics"].get("decision", "full")
+
+
+def saved_config(report: dict) -> dict:
+    """A finished run's settings over the defaults, keeping its decision rule."""
+    cfg = configlib.overlay(configlib.load(), report["config"])
+    cfg["run"]["metrics"]["decision"] = decision_rule(report)
+    return cfg
+
+
+def load_saved(run_dir: Path, report: dict, side: str) -> EmbeddingSet:
+    """The vectors a finished run measured on one side (embeddings/<side>.npz), with its provenance."""
+    from .preview import Embeddings
+    z = Embeddings.load(Path(run_dir) / "embeddings" / f"{side}.npz")
+    return EmbeddingSet(z.X, z.ids, z.labels, dict(report[side]["provenance"]), z.sources, z.categories)
+
+
 SECONDARY_DIR = "unadapted"
 
 
 def _pool_format(e: Embedded, cfg: dict, log: Callable) -> RFormat | None:
     """The reference format over run.adapt.pool (None without one), with the run's reference options
-    except its row filter (`where`)."""
+    except its row filter (`where`); run.adapt.pool_where is the pool's own."""
     pool = cfg["run"]["adapt"]["pool"]
     if not pool:
         return None
@@ -174,6 +213,8 @@ def _pool_format(e: Embedded, cfg: dict, log: Callable) -> RFormat | None:
         raise FileNotFoundError(f"run.adapt.pool {path} not found: prepare it, or set run.adapt.pool=null "
                                 "to measure without room-type offsets or stripping")
     opts = {k: v for k, v in e.ropts.items() if k != "where"}
+    if cfg["run"]["adapt"]["pool_where"]:
+        opts["where"] = cfg["run"]["adapt"]["pool_where"]
     return construct(type(e.r), path, opts, cache_dir=configlib.cache_dir(cfg), log=log, embed=cfg["embed"])
 
 
@@ -184,7 +225,7 @@ def _measure_and_write(out_dir: Path, e: Embedded, syn: EmbeddingSet, ref: Embed
     every output file, into `out_dir`; `previews` names the preview images to draw (empty for none)."""
     m, o = cfg["run"]["metrics"], cfg["run"]["outputs"]
     log(f"measuring: {len(syn)} synthetic vs {len(ref)} reference items, k={m['k']}")
-    metrics, full, null_full = measure(e.r, syn, ref, m, null)
+    metrics, dec, null_dec = measure(e.r, syn, ref, m, null)
     pairs = knn.closest_pairs(syn.X, ref.X, e.r.distance, o["closest_pairs"], m["chunk"])
     out_dir = Path(out_dir)
     (out_dir / "embeddings").mkdir(parents=True, exist_ok=True)
@@ -205,7 +246,7 @@ def _measure_and_write(out_dir: Path, e: Embedded, syn: EmbeddingSet, ref: Embed
     }
     (out_dir / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     (out_dir / "config.yaml").write_text(configlib.dump(used))
-    _write_coverage_csv(out_dir / "reference_coverage.csv", ref, syn, full, null_full)
+    _write_coverage_csv(out_dir / "reference_coverage.csv", ref, syn, dec, null_dec)
     _write_pairs_csv(out_dir / "closest_pairs.csv", syn, ref, pairs)
     _save_embeddings(out_dir / "embeddings" / "synthetic.npz", syn)
     _save_embeddings(out_dir / "embeddings" / "reference.npz", ref)
@@ -215,6 +256,32 @@ def _measure_and_write(out_dir: Path, e: Embedded, syn: EmbeddingSet, ref: Embed
         report["outputs"]["previews"] = [p.name for p in make_all(out_dir, cfg["preview"], log, which=previews)]
         (out_dir / "report.json").write_text(json.dumps(report, indent=1) + "\n")
     return report
+
+
+def load_learned(path: str | Path, dim: int) -> tuple[np.ndarray, dict]:
+    """Directions from a coverage-iterate directions file (array L, one direction per row), made
+    orthonormal, and the record of where they came from."""
+    import hashlib
+
+    from .adapt import orthonormal
+    path = configlib.resolve_path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"run.adapt.learned {path} not found")
+    z = np.load(path, allow_pickle=False)
+    if "L" not in z.files:
+        raise ValueError(f"run.adapt.learned {path}: no array L (expected coverage-iterate's round_NN/directions.npz)")
+    L = np.asarray(z["L"], dtype=np.float64).reshape(-1, z["L"].shape[-1] if z["L"].ndim else 0)
+    if L.shape[1] != dim:
+        raise ValueError(f"run.adapt.learned {path}: directions of dimension {L.shape[1]}, but this space has {dim}; "
+                         "were they learned in another embedding?")
+    return orthonormal(L), {"file": str(path), "directions": int(len(L)),
+                            "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def _without_learned(e: EmbeddingSet, L: np.ndarray, note: dict) -> EmbeddingSet:
+    from .adapt import remove, unit
+    X = unit(remove(e.X.astype(np.float64), L)).astype(np.float32) if len(L) else e.X
+    return EmbeddingSet(X, e.ids, e.labels, {**e.provenance, "learned": note}, e.sources, e.categories, e.groups)
 
 
 def compare(synth_dir: Path, ref_dir: Path, out_dir: Path, cfg: dict | None = None, log: Callable = print) -> dict:
@@ -229,6 +296,15 @@ def compare(synth_dir: Path, ref_dir: Path, out_dir: Path, cfg: dict | None = No
             if m["random_floor"] else None)
     table = categorieslib.load(configlib.resolve_path(cfg["run"]["categories"])) if cfg["run"]["categories"] else None
     adapted = adapt.build(e.r, e.syn, e.ref, cfg["run"]["adapt"], lambda: _pool_format(e, cfg, log), table, log)
+    if cfg["run"]["adapt"]["learned"]:
+        from .adapt import remove, unit
+        L, note = load_learned(cfg["run"]["adapt"]["learned"], e.ref.X.shape[1])
+        log(f"removing {len(L)} learned direction(s) from {note['file']}")
+        base = adapted or adapt.Adapted(e.syn, e.ref, lambda X: X, {}, "unadapted")
+        adapted = adapt.Adapted(
+            _without_learned(base.syn, L, note), _without_learned(base.ref, L, note),
+            lambda X, f=base.floor: unit(remove(np.asarray(f(X), dtype=np.float64), L)).astype(np.float32),
+            {**base.info, "learned": note}, f"{base.variant}; {len(L)} learned direction(s) removed")
     if adapted is None:
         return _measure_and_write(out_dir, e, e.syn, e.ref, cfg, synth_dir, ref_dir, previews, log,
                                   extra={"adaptation": None}, null=null)
@@ -247,7 +323,10 @@ def compare(synth_dir: Path, ref_dir: Path, out_dir: Path, cfg: dict | None = No
 
 
 def adaptation_summary(a: dict) -> list[str]:
-    lines = [f"adaptation: centring {'on' if a['centre']['on'] else 'off'} ({a['centre']['setting']})"]
+    lines = ([f"adaptation: centring {'on' if a['centre']['on'] else 'off'} ({a['centre']['setting']})"]
+             if "centre" in a else ["adaptation: none"])
+    if a.get("learned"):
+        lines.append(f"  learned: {a['learned']['directions']} direction(s) removed after adaptation ({a['learned']['file']})")
     if "pool" not in a:
         return lines
     o, d = a["offsets"], a["directions"]
@@ -305,6 +384,14 @@ def summary(report: dict) -> str:
                      + cell(mean_floor[name] if mean_floor else None) + cell(m["ceiling"][name] if m["ceiling"] else None))
     if not m["ceiling"]:
         lines.append(f"  no ceiling: {m['ceiling_note']}")
+    d = report.get("decision")
+    if d:
+        how = (f"as a draw of {d['ref_sample']} decides it at even odds, radius at the {d['k']}-th nearest photo"
+               if d["rule"] == "matched" else f"radius at the {d['k']}-th nearest photo of the full reference")
+        fd = ((report.get("floor") or {}).get("decision") or {}).get("coverage")
+        lines.append(f"per photo ({how}): {d['coverage']:.3f} covered"
+                     + (f", random floor {fd:.3f}" if fd is not None else "")
+                     + (f"; mean chance {d['chance']:.3f}" if d["chance"] is not None else ""))
     v = report["vendi"]
     lines.append(f"Vendi: synthetic {v['synthetic']:.2f}, reference {v['reference']:.2f} "
                  f"(at n={v['reference_at_synthetic_n']['n']}: {v['reference_at_synthetic_n']['mean']:.2f}), "

@@ -13,7 +13,8 @@ settings (config/preview.yaml) without recomputing anything:
                           rows in the same colour on the projection, every other row as context
 
 Colour by margin: a reference point's nearest-synthetic distance divided by its k-NN radius, so
-below 1 is covered and near misses read as a gradient. Everything is on the full reference.
+below 1 is covered and near misses read as a gradient. Every reference row is drawn, with its
+decision and radius as reference_coverage.csv records them (run.metrics.decision).
 """
 
 from __future__ import annotations

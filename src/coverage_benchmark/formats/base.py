@@ -21,6 +21,7 @@ import numpy as np
 if TYPE_CHECKING:
     from .synthetic.agentic_renders import AgenticRenders
     from .synthetic.image_folder import ImageFolder
+    from .synthetic.scene_corpus import SceneCorpus
 
 IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
@@ -64,11 +65,13 @@ class EmbeddingSet:
     provenance: dict = field(default_factory=dict)
     sources: list[str] | None = None     # the file each row came from, when items are files (preview sheets)
     categories: list[str] | None = None  # shared category per row (categories.py), set by the run
+    groups: list[str] | None = None      # the unit each row belongs to when rows are not independent
+                                         # (a scene's renders); cross-fitting keeps a group in one fold
 
     def __post_init__(self):
         if not (len(self.X) == len(self.ids) == len(self.labels)):
             raise ValueError(f"{len(self.X)} rows, {len(self.ids)} ids, {len(self.labels)} labels")
-        for name in ("sources", "categories"):
+        for name in ("sources", "categories", "groups"):
             v = getattr(self, name)
             if v is not None and len(v) != len(self.ids):
                 raise ValueError(f"{len(v)} {name} for {len(self.ids)} rows")
@@ -157,6 +160,9 @@ class RFormat(ABC):
         raise UnsupportedConversion(self, s)
 
     def visit_image_folder(self, s: ImageFolder) -> EmbeddingSet:
+        raise UnsupportedConversion(self, s)
+
+    def visit_scene_corpus(self, s: SceneCorpus) -> EmbeddingSet:
         raise UnsupportedConversion(self, s)
 
 

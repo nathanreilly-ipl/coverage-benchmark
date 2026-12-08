@@ -48,6 +48,12 @@ sheet:
     areas: 6              # uncovered reference images grouped into this many areas (k-means in the embedding)
     examples: 4           # images shown per area, those nearest its centre
     pairs: 8              # covered reference images with their nearest synthetic image, lowest margin first
+    covered_areas: 0      # above 0: the covered reference images grouped into this many areas (k-means, as the
+                          # uncovered ones), in place of the pairs
+    covered_examples: 2   # per covered area: the synthetic images nearest most of its images, and as many of its
+                          # images nearest its centre
+    focus: []             # shared categories that get a section of their own: every reference image of the
+                          # category, covered or not, under its nearest synthetic image, e.g. [game_room]
 
 categories:               # categories.png: one panel per shared category (run.categories)
   cols: 4

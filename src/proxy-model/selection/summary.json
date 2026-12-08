@@ -1,0 +1,84 @@
+{
+  "seed": 0,
+  "scannetpp": {
+    "source": "S3 (pull.sh)",
+    "available_per_group": {
+      "office": 201,
+      "conference_room": 70,
+      "classroom": 48,
+      "kitchen": 56,
+      "storage": 49,
+      "bathroom": 80,
+      "apartment": 238,
+      "living_room": 35,
+      "bedroom": 164,
+      "hallway": 12
+    },
+    "chosen_per_group": {
+      "apartment": 20,
+      "bedroom": 20,
+      "bathroom": 15,
+      "kitchen": 15,
+      "living_room": 15,
+      "office": 15,
+      "conference_room": 8,
+      "classroom": 6,
+      "storage": 6,
+      "hallway": 4
+    },
+    "total": 124,
+    "pilot": [
+      "d3b7d054c4",
+      "abb6639ceb",
+      "5f99900f09"
+    ]
+  },
+  "dl3dv": {
+    "source": "cluster: DL3DV-10K_clean video_4 + DL3DV-GS splat (no pull)",
+    "labelled_scenes": 4000,
+    "available_per_group": {
+      "Automotive Services": 60,
+      "Education Institutions": 417,
+      "Events & Conferences": 52,
+      "Financial Services": 21,
+      "Government & Civic Services": 16,
+      "Hotels and Accommodations": 262,
+      "Medical Facilities": 71,
+      "Nature & Outdoors": 485,
+      "Parks and Recreation": 195,
+      "Religious Institutions": 99,
+      "Restaurants and Cafes": 96,
+      "Shopping Centers": 591,
+      "Sports & Fitness": 91,
+      "Tech & Business": 202,
+      "Tourist Attractions": 606,
+      "Transportation Hubs": 91,
+      "unlabelled": 74
+    },
+    "quota_per_group": {
+      "Automotive Services": 8,
+      "Education Institutions": 10,
+      "Events & Conferences": 8,
+      "Financial Services": 8,
+      "Government & Civic Services": 8,
+      "Hotels and Accommodations": 20,
+      "Medical Facilities": 8,
+      "Nature & Outdoors": 8,
+      "Parks and Recreation": 8,
+      "Religious Institutions": 8,
+      "Restaurants and Cafes": 10,
+      "Shopping Centers": 10,
+      "Sports & Fitness": 8,
+      "Tech & Business": 10,
+      "Tourist Attractions": 8,
+      "Transportation Hubs": 8,
+      "unlabelled": 8
+    },
+    "total_quota": 156,
+    "pilot": [
+      "3K/af0d7039e64af3959210c235e59425896ac064f4e0f721c437bbd2cf1d8ea910",
+      "3K/a956d91fa3d0782845cb1bc58ba03b127a52d5d2aa64ac15e1c43bbbf9260c20",
+      "2K/20c156877826c09caa8f240bbb19ba40ccda96d88c570c7767cfffedaa6a4349"
+    ]
+  }
+}

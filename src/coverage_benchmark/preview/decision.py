@@ -47,8 +47,7 @@ def decision_plot(out, cfg: dict, path: Path) -> Path:
     ax.set_ylim(lo, hi)
     ax.set_aspect("equal")
     style.chrome(ax)
-    k = out.report["k"]
-    ax.set_xlabel(f"radius: distance to the {k}th nearest other reference point", color=style.INK2)
+    ax.set_xlabel(f"radius: {style.radius_phrase(out.report)}", color=style.INK2)
     ax.set_ylabel("distance to the nearest synthetic point (or random direction)", color=style.INK2)
     # region labels in the two corners the diagonal leaves empty: near the origin above the line
     # (a reference point there would need a tiny radius) and bottom right below it

@@ -1,12 +1,13 @@
 import numpy as np
 import pytest
-from conftest import write_png, write_render
+from conftest import FakeEmbedder, write_png, write_render, write_scene
 
 from coverage_benchmark.formats import registry
 from coverage_benchmark.formats.base import (FormatError, RFormat, SFormat, UnsupportedConversion, Validation,
                                              construct, visit_method)
 from coverage_benchmark.formats.synthetic.agentic_renders import AgenticRenders
 from coverage_benchmark.formats.synthetic.image_folder import ImageFolder
+from coverage_benchmark.formats.synthetic.scene_corpus import SceneCorpus
 
 
 def test_auto_detection_prefers_the_specific_format(render_tree):
@@ -24,7 +25,7 @@ def test_auto_detection_falls_through_with_reasons(tmp_path):
 
 
 def test_no_format_accepts_an_empty_directory(tmp_path):
-    with pytest.raises(FormatError, match="agentic-renders: .*\n.*image-folder: "):
+    with pytest.raises(FormatError, match="agentic-renders: .*\n.*scene-corpus: .*\n.*image-folder: "):
         registry.select(tmp_path, "auto", registry.SFORMATS, "synthetic")
 
 
@@ -58,6 +59,64 @@ def test_image_folder_labels_are_parent_folders(tmp_path):
     write_png(tmp_path / "kitchen" / "a.jpg", 1)
     items = {it.id: it.label for it in ImageFolder(tmp_path).items()}
     assert items == {"top.png": None, "kitchen/a.jpg": "kitchen"}
+
+
+def test_scene_corpus_is_detected_before_the_image_folder(scene_corpus):
+    assert ImageFolder.validate(scene_corpus).ok
+    cls, checks = registry.select(scene_corpus, "auto", registry.SFORMATS, "synthetic")
+    assert cls is SceneCorpus and [n for n, _ in checks] == ["agentic-renders", "scene-corpus"]
+
+
+def test_scene_corpus_reads_views_by_kind(scene_corpus):
+    s = SceneCorpus(scene_corpus)
+    assert [sc.id for sc in s.scenes] == ["bedroom__local-assets/0000", "bedroom__local-assets/0001",
+                                          "game-room__local-assets/0000", "game-room__local-assets/0001"]
+    assert [it.id for it in s.items()][:2] == ["bedroom__local-assets/0000/center_a", "bedroom__local-assets/0000/center_b"]
+    assert {it.label for it in s.items()} == {"bedroom", "game-room"}
+    assert len(SceneCorpus(scene_corpus, views="corner").items()) == 16
+    assert len(SceneCorpus(scene_corpus, views="center,corner").items()) == 24
+    assert SceneCorpus(scene_corpus).provenance()["scenes_by_room"] == {"bedroom": 2, "game-room": 2}
+    with pytest.raises(FormatError, match="views='top'"):
+        SceneCorpus(scene_corpus, views="top")
+    with pytest.raises(FormatError, match="aggregate='max'"):
+        SceneCorpus(scene_corpus, aggregate="max")
+
+
+def test_scene_corpus_reads_only_the_rooms_named(scene_corpus):
+    s = SceneCorpus(scene_corpus, rooms="game-room")
+    assert {sc.room for sc in s.scenes} == {"game-room"} and s.provenance()["rooms"] == ["game-room"]
+    with pytest.raises(FormatError, match="no rendered scenes of attic; rooms here: bedroom, game-room"):
+        SceneCorpus(scene_corpus, rooms="bedroom,attic")
+
+
+def test_scene_corpus_refuses_unknown_views(scene_corpus):
+    write_scene(scene_corpus, "bedroom", 5, views=("center_a", "fisheye"))
+    with pytest.raises(FormatError, match="'fisheye' is neither"):
+        SceneCorpus(scene_corpus)
+
+
+def test_scene_corpus_refuses_mixed_variants(scene_corpus):
+    write_scene(scene_corpus, "bedroom", 0, variant="packed")
+    with pytest.raises(FormatError, match="bedroom: local-assets, packed.*variant=NAME"):
+        SceneCorpus(scene_corpus)
+    assert [sc.id for sc in SceneCorpus(scene_corpus, variant="packed").scenes] == ["bedroom__packed/0000"]
+
+
+def test_scene_corpus_rows_are_renders_or_scene_means(render_tree, scene_corpus, tmp_path):
+    from coverage_benchmark.formats.reference.image_manifest import ImageManifestDinov2
+    from coverage_benchmark.prepare.adapters.agentic_renders import AgenticRendersAdapter
+    from coverage_benchmark.prepare.stages import adapt
+    adapt(AgenticRendersAdapter(render_tree), tmp_path / "prep")
+    r = ImageManifestDinov2(tmp_path / "prep")
+    s = SceneCorpus(scene_corpus, views="center,corner", aggregate="mean")
+    E = s.accept(r)
+    assert E.ids == [sc.id for sc in s.scenes] and E.labels == ["bedroom", "bedroom", "game-room", "game-room"]
+    assert all(src.endswith("/0000/renders/center_a.png") or src.endswith("/0001/renders/center_a.png") for src in E.sources)
+    m = FakeEmbedder().embed([it.path for it in s.scenes[0].renders]).astype(np.float64).mean(0)
+    np.testing.assert_allclose(E.X[0], m / np.linalg.norm(m), atol=1e-6)
+    np.testing.assert_allclose(np.linalg.norm(E.X, axis=1), 1, atol=1e-6)
+    every = SceneCorpus(scene_corpus, views="center,corner").accept(r)       # aggregate=none, the default
+    assert every.ids == [it.id for it in s.items()] and every.groups[:7] == ["bedroom__local-assets/0000"] * 6 + ["bedroom__local-assets/0001"]
 
 
 class _Bare(RFormat):

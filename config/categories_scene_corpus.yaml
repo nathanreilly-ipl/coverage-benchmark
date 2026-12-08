@@ -1,0 +1,42 @@
+# Categories for dream-ssl scene corpora against Places365: each synthetic room matched to the one
+# Places365 category it is, so offsets and per-category coverage compare like with like. The broad
+# table in categories.yaml folds hotel rooms, dorms and nurseries into bedroom and workplace offices
+# into office, so an offset fitted against it would partly encode room content.
+# Checked on the 75-scene corpus (2026-11-03): in DINOv2, CLIP and SigLIP 2 alike, each room's most
+# frequent Places365 category among its renders' 50 nearest probe-kept pool photos is its match.
+# The three rooms added on 2026-11-05 match less cleanly (renders' 50 nearest pool photos):
+#   art_studio: art_studio in DINOv2 and CLIP; SigLIP 2 leans to office_cubicles.
+#   hotel_lobby: lobby in DINOv2; CLIP and SigLIP 2 put most renders nearest living_room.
+#   diner: Places365 has only diner/outdoor; DINOv2 puts the renders among restaurant, dining_hall
+#     and sushi_bar, CLIP and SigLIP 2 among ice_cream_parlor and cafeteria. Matched to restaurant.
+# Used through run.categories (config/experiments/scene_corpus_vs_places365.yaml).
+
+vocabulary:
+  bedroom: home bedrooms
+  dining_room: dining rooms
+  living_room: living rooms
+  home_office: home offices
+  game_room: game and recreation rooms (pool tables, table tennis, arcade machines)
+  art_studio: art studios
+  hotel_lobby: hotel lobbies (Places365 lobby)
+  diner: diners (Places365 restaurant; it has no indoor diner)
+
+maps:
+  scene-corpus:           # dream-ssl make-corpus rooms: the <room> of <room>__<variant>
+    bedroom: bedroom
+    dining_room: dining_room
+    living_room: living_room
+    home_office: home_office
+    game_room: game_room
+    art_studio: art_studio
+    hotel_lobby: hotel_lobby
+    diner: diner
+  places365:              # Places365 category names without the letter prefix
+    bedroom: bedroom
+    dining_room: dining_room
+    living_room: living_room
+    home_office: home_office
+    recreation_room: game_room
+    art_studio: art_studio
+    lobby: hotel_lobby
+    restaurant: diner

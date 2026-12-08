@@ -1,6 +1,7 @@
 # Backlog
 
 Work agreed but not started. Each entry says what it is, why, and what done looks like.
+Proxy-model work has its own backlog: [src/proxy-model/BACKLOG.md](../src/proxy-model/BACKLOG.md).
 
 No open entries.
 

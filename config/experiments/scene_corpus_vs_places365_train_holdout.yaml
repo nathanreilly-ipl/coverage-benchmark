@@ -1,0 +1,20 @@
+# dream-ssl scene corpus vs a held-out tenth of the Places365 training pool: the same comparison as
+# scene_corpus_vs_places365.yaml, with the reference drawn from data/places365_train_indoor
+# (holdout.part < 10, after `coverage-bench annotate data/places365_train_indoor holdout`) and the
+# adaptation pool limited to the other nine tenths, so the two stay disjoint and both read the
+# pool's embedding cache:
+#   coverage-bench run ../dream-ssl/output/scene-corpus -o runs/... \
+#     --config config/experiments/scene_corpus_vs_places365_train_holdout.yaml --rformat image-manifest-dinov2 \
+#     --sopt views=center --sopt aggregate=none
+run:
+  reference: data/places365_train_indoor
+  categories: config/categories_scene_corpus.yaml
+  formats:
+    sformat: scene-corpus
+    sopt:
+      rooms: bedroom,dining-room,game-room,home-office,living-room
+    ropt:
+      where: "room_view.score > 0.5; room_view.animal < 0.5; holdout.part < 10"
+  adapt:
+    pool_where: "room_view.score > 0.5; room_view.animal < 0.5; holdout.part >= 10"
+    folds: 5

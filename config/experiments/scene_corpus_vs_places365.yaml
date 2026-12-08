@@ -1,0 +1,19 @@
+# dream-ssl scene corpus vs Places365 indoor, one comparison per embedding, view set and aggregation:
+#   coverage-bench run ../dream-ssl/output/scene-corpus -o runs/... \
+#     --config config/experiments/scene_corpus_vs_places365.yaml --rformat image-manifest-clip \
+#     --sopt views=center,corner --sopt aggregate=none
+# The reference is run.reference (config/run.yaml: data/places365_val_indoor) unless REF_DIR is given.
+# Top-level keys are step names; anything not set here comes from config/<step>.yaml.
+run:
+  categories: config/categories_scene_corpus.yaml   # one Places365 category per synthetic room
+  formats:
+    sformat: scene-corpus
+    sopt:
+      # the five home rooms; named, because dream-ssl keeps adding rooms to the corpus (startup-office)
+      rooms: bedroom,dining-room,game-room,home-office,living-room
+    ropt:
+      # the probe filter (prepare annotate DIR room_view): its cutoffs live here, for the reference...
+      where: &room_view "room_view.score > 0.5; room_view.animal < 0.5"
+  adapt:
+    pool_where: *room_view   # ...and the same for the pool the offsets are fitted against
+    folds: 5                 # 15 scenes per room: each fold's directions fitted on 12, applied to 3

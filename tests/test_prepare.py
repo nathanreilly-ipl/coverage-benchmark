@@ -1,5 +1,6 @@
 import json
 
+import numpy as np
 import pytest
 from conftest import write_png
 
@@ -189,3 +190,53 @@ def test_agentic_renders_adapter(render_tree, tmp_path):
     r = m.rows[0]
     assert m.image_path(r).exists()
     assert r["agentic-renders.protocol"] == "aaaa1111" and r["agentic-renders.row_id"] == "scene_0:room_0"
+
+
+def test_room_view_scores_labelled_images_out_of_fold(tmp_path):
+    from conftest import write_render
+
+    from coverage_benchmark import config
+    from coverage_benchmark.prepare.annotators.room_view import RoomViewAnnotator
+    from coverage_benchmark.prepare.registry import ANNOTATORS
+    src = tmp_path / "renders"
+    for i in range(54):
+        write_render(src / f"house_{i}", "room_0", seed=300 + i)
+    m = adapt(AgenticRendersAdapter(src), tmp_path / "prep")
+    rows = sorted(m.rows, key=lambda r: r["id"])[:48]                     # 48 labelled, 6 not
+    labels = tmp_path / "labels.csv"
+    labels.write_text("id,path,view,animal\n" + "".join(f"{r['id']},{r['path']},{'RCOV'[i % 4]},{i % 2}\n"
+                                                         for i, r in enumerate(rows)))
+    embed = config.load(sets=[f"embed.cache.dir={tmp_path / 'cache'}"])["embed"]
+    said = []
+    a = RoomViewAnnotator(labels=str(labels), labels_root=str(src), folds=3, embed=embed, log=said.append)
+    counts = annotate(m, a, log=lambda *_: None)
+    assert counts["annotated"] == 54 and "room_view" in ANNOTATORS
+    assert any("48 labelled images out-of-fold" in s for s in said)
+    for r in layout.read(m.root).rows:
+        v = {c: float(r[f"room_view.{c}"]) for c in a.columns}
+        assert all(0 <= x <= 1 for x in v.values())
+        assert abs(v["score"] + v["close_up"] + v["outdoor"] + v["vehicle"] - 1) < 1e-4
+        assert abs(v["score"] - (v["score_dinov2"] + v["score_clip"] + v["score_siglip"]) / 3) < 1e-4
+    with pytest.raises(ValueError, match="labels_root"):
+        RoomViewAnnotator(labels=str(labels), embed=embed)
+
+
+def test_holdout_parts_are_fixed_and_split_a_directory(tmp_path):
+    from coverage_benchmark.prepare.annotators.holdout import HoldoutAnnotator
+    h = HoldoutAnnotator(parts=10)
+    root = tmp_path / "prep"
+    root.mkdir()
+    (root / "dataset.json").write_text(json.dumps({"source_root": str(tmp_path / "src")}))
+    h.bind(root)
+    paths = [tmp_path / "src" / f"cat_{i % 3}" / f"{i:05d}.jpg" for i in range(3000)]
+    parts = [v["part"] for v in h.annotate(paths)]
+    assert parts == [v["part"] for v in h.annotate(paths)], "the same images get the same parts"
+    assert parts[:50] == [v["part"] for v in h.annotate(list(reversed(paths)))][::-1][:50], "order does not matter"
+    other = tmp_path / "moved"
+    (root / "dataset.json").write_text(json.dumps({"source_root": str(other)}))
+    h.bind(root)
+    assert parts == [v["part"] for v in h.annotate([other / p.relative_to(tmp_path / "src") for p in paths])], \
+        "parts follow the path within the download, not where it lives"
+    counts = np.bincount(parts, minlength=10)
+    assert set(parts) == set(range(10)) and counts.min() > 240, counts
+    assert HoldoutAnnotator(parts=10, salt="other").annotate(paths[:200]) != h.annotate(paths[:200])

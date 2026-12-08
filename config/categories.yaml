@@ -22,8 +22,8 @@ vocabulary:
   basement: basements
   attic: attics
 
-# One table per label source. A synthetic format names its source (agentic-renders); a prepared
-# reference directory's source is the adapter that made it (places365, agentic-renders).
+# One table per label source. A synthetic format names its source (agentic-renders, scene-corpus);
+# a prepared reference directory's source is the adapter that made it (places365, agentic-renders).
 maps:
   agentic-renders:        # agentic-scenes room types, or the room type a spec declared
     bedroom: bedroom
@@ -41,6 +41,12 @@ maps:
     hallway: hallway
     closet: closet
     utility: utility
+  scene-corpus:           # dream-ssl make-corpus rooms: the <room> of <room>__<variant>
+    bedroom: bedroom
+    dining_room: dining_room
+    living_room: living_room
+    home_office: office
+    # game_room: no shared category yet (game and recreation rooms)
   places365:              # Places365 category names without the letter prefix
     bedroom: bedroom
     bedchamber: bedroom

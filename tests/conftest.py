@@ -59,3 +59,31 @@ def render_tree(tmp_path):
             write_render(root / f"scene_{s}", f"room_{r}", room_type=("bedroom", "kitchen")[r % 2], seed=100 * s + r)
         write_render(root / f"scene_{s}", "room_0", view="corner_eye_opposite", protocol="bbbb2222", seed=999 + s)
     return root
+
+
+CORPUS_VIEWS = ("center_a", "center_b", "ne_upper", "nw_lower", "se_lower", "sw_upper")
+
+
+def write_scene(corpus: Path, room: str, seed: int, views=CORPUS_VIEWS, variant: str = "local-assets",
+                rendered: bool = True) -> Path:
+    """A dream-ssl make-corpus scene: <room>__<variant>/<seed>/scene.json and renders/<view>.png."""
+    d = corpus / f"{room}__{variant}" / f"{seed:04d}"
+    d.mkdir(parents=True, exist_ok=True)
+    rec = {"seed": seed, "stages": {}}
+    if rendered:
+        for k, v in enumerate(views):
+            write_png(d / "renders" / f"{v}.png", 1000 * seed + 10 * k + sum(map(ord, room + variant)))
+        rec["render"] = {"files": [f"{v}.png" for v in views]}
+    (d / "scene.json").write_text(json.dumps(rec))
+    return d
+
+
+@pytest.fixture
+def scene_corpus(tmp_path):
+    """Two rooms with two rendered scenes each (two center and four corner views), plus a scene not rendered."""
+    root = tmp_path / "scene-corpus"
+    for room in ("bedroom", "game-room"):
+        for seed in range(2):
+            write_scene(root, room, seed)
+    write_scene(root, "bedroom", 2, rendered=False)
+    return root

@@ -1,5 +1,41 @@
 # Coverage benchmark: implementation plan
 
+## Problem statement (2026-11-23)
+
+**End goal.** From a synthetic set alone, tell which kind of data to add to it to lower the downstream
+model's loss the most, either overall or for specific types of scenes.
+
+**Setup.**
+
+- **D** is the domain of the data: the scenes themselves, or in the current isolated case, images of
+  scenes. The synthetic set and the reference set both live in D.
+- **T** is an embedding space, for example DINOv2, with a mapping f: D → T.
+
+**What we want.** A predictor that takes the distribution of a synthetic set in T and predicts the
+relative loss at inference over T: for any location in T, how its loss would compare with other
+locations in T, given that synthetic set.
+
+**Why that is useful.** The assumption is that T corresponds to aspects of the data we can make
+decisions on, so we can choose where in T to add or remove synthetic data. DINOv2 likely has a region
+that roughly corresponds to living rooms. If the predictor says more synthetic data in that region
+lowers overall loss, then adding living rooms will likely lower overall loss.
+
+**The embedding sets the ceiling.**
+
+- If the embedding holds information unrelated to what drives training, the predictor can do no
+  better than chance. An embedding that is the colour of the 50th pixel says almost nothing about how
+  synthetic scenes inform inference.
+- An ideal embedding encodes the dimensions of an image that matter to inference, and so lets a
+  predictor do well.
+- We judge an embedding by the accuracy a predictor reaches with it.
+
+**How loss is measured so far.** The downstream model is stood in for by a proxy model
+(`docs/research/proxy-ground-truth.md`). "Relative" loss is taken as the gap to a floor: the loss
+after training on reference data spanning the whole domain at the same budget (agreed 2026-11-20).
+Tests and results are logged in `docs/research/proxy-model-logs.md`.
+
+The sections below describe the image-comparison benchmark that was built first.
+
 ## Goal
 
 Measure what a synthetic dataset of 3D scenes fails to cover, by comparing it with reference

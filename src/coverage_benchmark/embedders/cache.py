@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
@@ -20,6 +21,13 @@ def image_key(path: Path) -> str:
     p = Path(path).resolve()
     st = p.stat()
     return f"{p}|{st.st_size}|{st.st_mtime_ns}"
+
+
+def image_keys(paths: list[Path], workers: int = 32) -> list[str]:
+    """image_key of every path, in order; threads, since on a network file system each is a
+    round trip (403k pool images take minutes one at a time)."""
+    with ThreadPoolExecutor(workers) as ex:
+        return list(ex.map(image_key, paths, chunksize=256))
 
 
 class EmbeddingCache:
@@ -43,12 +51,14 @@ class EmbeddingCache:
         os.replace(tmp, self.path)
 
 
-def embed_cached(embedder, paths: list[Path], cache: EmbeddingCache | None, log: Callable = print) -> np.ndarray:
-    """Vectors for `paths` in order, embedding only the images the cache does not hold."""
+def embed_cached(embedder, paths: list[Path], cache: EmbeddingCache | None, log: Callable = print,
+                 keys: list[str] | None = None) -> np.ndarray:
+    """Vectors for `paths` in order, embedding only the images the cache does not hold; `keys`:
+    their image_keys, when the caller already has them."""
     if cache is None:
         log(f"  embedding {len(paths)} images with {embedder.tag} (no cache)")
         return embedder.embed(paths)
-    keys = [image_key(p) for p in paths]
+    keys = image_keys(paths) if keys is None else keys
     stored = cache.load()
     todo = [i for i, k in enumerate(keys) if k not in stored]
     log(f"  {len(paths) - len(todo)} of {len(paths)} images cached ({cache.path}); embedding {len(todo)} with {embedder.tag}")
